@@ -7,8 +7,11 @@ look follows its reference photo and references/city/City description.txt.
 Output: assets/models/city/city_map.glb + assets/models/source/city_map.blend
 Run:    blender --background --python tools/blender/build_city_map.py
 
-Everything is low-poly with tiny nearest-filtered textures in the palette
-(#E258B7 pink, #8FEBDC mint, #AC9ACC lavender, #3B2762 deep purple).
+Everything is low-poly with tiny nearest-filtered textures. Buildings use
+calm, realistic colours with plain facades (no per-window detail); the light
+and colour come from Shibuya-style billboards, screens, blade signs and
+ad-holograms. pear's palette (#E258B7 #8FEBDC #AC9ACC #3B2762) is kept only as
+accents (pear 2026-12-19: the strict palette was too harsh on the eyes).
 Per district there is one Ground_*, one Buildings_* and one Props_* mesh plus a
 Zone_* empty at its centre (custom property "zone") for gameplay hooks.
 """
@@ -169,14 +172,36 @@ def plain(name, base, noise=20, lines=None, size=32, step=8, line_c=None, speck=
         m = R.random((size, size)) < speck[1]; a[m] = speck[0]
     return to_image(name, u8(a))
 
-def fac_mat(name, *args, emit=1.5, **kw):
-    c, e = facade(name, *args, **kw)
-    return mat(name, c, emit_img=e, emit=emit)
+def fac_mat(name, wall, glass, lits=None, arch=False, band=None, noise=16, cell=16, bays=4, floors=4, **_):
+    """Plain facade: wall + a dim glass ribbon per floor (arched windows for the
+    old town), no lit windows. Billboards carry the light instead."""
+    h, w = floors * cell, bays * cell
+    a = np.zeros((h, w, 3)); a[:] = wall
+    a += (R.random((h, w, 1)) - 0.5) * noise
+    g = np.array(mix(glass, wall, 0.35), float)
+    for f in range(floors):
+        y0 = f * cell
+        if arch:
+            for b_ in range(bays):
+                x0 = b_ * cell
+                a[y0 + 3:y0 + 13, x0 + 5:x0 + 11] = g
+                a[y0 + 3, x0 + 5] = a[y0 + 3, x0 + 10] = wall
+        else:
+            a[y0 + 4:y0 + 11, :] = g
+            a[y0 + 4:y0 + 11, ::cell] = wall
+        if band is not None:
+            a[y0 + cell - 2:y0 + cell] = band
+    return mat(name, to_image(name, u8(a)))
 
-PINK, MINT, LAV, DEEP = PAL["pink"], PAL["mint"], PAL["lav"], PAL["deep"]
-WARM = mix(PINK, (255, 214, 150), 0.6)
-GRASS = mix(MINT, DEEP, 0.62)
-ASPHALT = mix(DEEP, (30, 28, 36), 0.55)
+# Softened stand-ins for the palette: zone code mixes these, so the whole city
+# shifts to calm concrete / slate / teal with a dusty pink accent.
+PINK = (214, 110, 160)      # dusty version of #E258B7
+MINT = (120, 196, 190)      # muted teal instead of #8FEBDC
+LAV = (178, 174, 184)       # light concrete with a hint of #AC9ACC
+DEEP = (38, 40, 52)         # night slate instead of #3B2762
+WARM = (255, 206, 140)
+GRASS = (58, 82, 60)
+ASPHALT = (44, 44, 50)
 
 M_asphalt = mat("Asphalt", plain("tx_asphalt", ASPHALT, 18, speck=((70, 64, 86), 0.03)))
 M_paving = mat("Paving", plain("tx_paving", mix(LAV, DEEP, 0.55), 16, "hv", step=8))
@@ -189,8 +214,147 @@ M_metal = mat("Metal", plain("tx_metal", (70, 66, 86), 14, "h", step=4), rough=0
 M_bark = mat("Bark", None, mix(DEEP, (60, 40, 30), 0.5))
 M_pine = mat("Pine", plain("tx_pine", mix(MINT, DEEP, 0.7), 24, "h", step=6))
 M_leaf = mat("Leaves", plain("tx_leaf", mix(MINT, DEEP, 0.55), 30))
-M_neon = {k: mat("Neon" + k.title(), color=c, emit_color=c, emit=2.5)
-          for k, c in (("pink", PINK), ("mint", MINT), ("lav", LAV), ("warm", WARM))}
+M_neon = {k: mat("Neon" + k.title(), color=c, emit_color=c, emit=2.0)
+          for k, c in (("pink", (255, 90, 170)), ("mint", (90, 230, 220)), ("lav", (190, 170, 255)), ("warm", WARM))}
+
+# --- Shibuya-style ads: billboard screens, blade signs, holograms -------------------
+AD_COLS = [(255, 60, 80), (255, 200, 40), (60, 200, 255), (255, 90, 190), (120, 255, 140), (255, 140, 40),
+           (250, 250, 250), (110, 120, 255), (226, 88, 183), (143, 235, 220)]
+
+def glyph(a, x, y, s, c):
+    """Fake kana / kanji: a random 3x3 stroke pattern scaled by s."""
+    m = R.random((3, 3)) < 0.55; m[1, 1] = True
+    for i in range(3):
+        for j in range(3):
+            if m[i, j]: a[y + i * s:y + (i + 1) * s, x + j * s:x + (j + 1) * s] = c
+
+def ad_texture(name, w, h, kind):
+    bg, fg, ac = [np.array(AD_COLS[i], float) for i in R.choice(len(AD_COLS), 3, replace=False)]
+    a = np.zeros((h, w, 3)); a[:] = bg * 0.35
+    t = np.linspace(0, 1, h)[:, None, None]; a += (bg * 0.5) * t          # vertical gradient
+    if kind == "face":       # anime idol ad
+        cx, cy, r = w * 0.32, h * 0.5, min(w, h) * 0.32
+        yy, xx = np.mgrid[0:h, 0:w]
+        hair = (xx - cx) ** 2 + (yy - cy + r * 0.15) ** 2 < (r * 1.25) ** 2
+        a[hair] = ac * 0.8
+        face = (xx - cx) ** 2 + (yy - cy - r * 0.15) ** 2 < r ** 2
+        a[face] = (250, 222, 205)
+        a[(yy > cy - r * 0.95) & (yy < cy - r * 0.35) & face] = ac * 0.8   # fringe
+        for ex in (-0.38, 0.38):
+            ey, exx = int(cy + r * 0.05), int(cx + ex * r)
+            a[ey - 2:ey + 2, exx - 1:exx + 2] = fg * 0.6
+        for k in range(4):
+            glyph(a, int(w * 0.62), 3 + k * max(5, h // 5), max(1, h // 22), fg)
+    elif kind == "product":  # can / bottle + logo
+        bx = int(w * 0.18); a[int(h * 0.2):int(h * 0.9), bx:bx + max(4, w // 6)] = fg
+        a[int(h * 0.3):int(h * 0.45), bx:bx + max(4, w // 6)] = ac
+        for k in range(3):
+            glyph(a, int(w * 0.45) + k * max(5, w // 7), int(h * 0.3), max(1, h // 14), (255, 255, 255))
+        a[int(h * 0.75):int(h * 0.8), int(w * 0.45):int(w * 0.9)] = ac
+    elif kind == "vertical":  # tall kana sign
+        s = max(1, w // 6)
+        for k in range(h // (s * 4)):
+            glyph(a, (w - 3 * s) // 2, 2 + k * s * 4, s, fg if k % 3 else ac)
+    else:                     # logo / sale board
+        yy, xx = np.mgrid[0:h, 0:w]
+        a[(xx - w * 0.25) ** 2 + (yy - h * 0.5) ** 2 < (h * 0.3) ** 2] = ac
+        for k in range(int(R.integers(3, 6))):
+            glyph(a, int(w * 0.5) + k * max(4, h // 6) - (w // 10), int(h * 0.25), max(1, h // 14), fg)
+        a[-max(2, h // 10):] = fg * 0.7
+    a[0, :] = a[-1, :] = a[:, 0] = a[:, -1] = (20, 20, 26)
+    a += (R.random((h, w, 1)) - 0.5) * 10
+    img = to_image(name, u8(a))
+    return mat(name, img, emit_img=img, emit=1.6, rough=0.3)
+
+ADS = {
+    "wide": [ad_texture(f"Ad_Wide_{i}", 64, 32, R.choice(["face", "product", "logo"])) for i in range(10)],
+    "square": [ad_texture(f"Ad_Square_{i}", 32, 32, R.choice(["face", "product", "logo"])) for i in range(8)],
+    "tall": [ad_texture(f"Ad_Tall_{i}", 12, 64, "vertical") for i in range(10)],
+}
+M_frame = mat("BillboardFrame", color=(30, 30, 36), rough=0.6, metal=0.4)
+
+def pick(kind):
+    return ADS[kind][R.integers(len(ADS[kind]))]
+
+def panel(b, x, y, z, a, w, h, m, depth=0.25):
+    """Flat screen whose -Y side faces outward at angle a (texture spans the face)."""
+    b.box(x, y, z, w, depth, h, a, m, top=M_frame, us=w, vs=h)
+
+def decorate(b, x, y, a, w, d, h, screens=1, blade=0.5, roof=0.3, stack=0.0, z_min=4.0):
+    """Hang Shibuya-style ads on a w x d x h box at (x, y) rotated by a."""
+    faces = [(0, -d / 2, a, w), (w / 2, 0, a + math.pi / 2, d), (-w / 2, 0, a - math.pi / 2, d), (0, d / 2, a + math.pi, w)]
+    for _ in range(screens):
+        du, dv, fa, fw = faces[0] if R.random() < 0.6 else faces[R.integers(1, 4)]
+        kind = R.choice(["wide", "wide", "square"])
+        sw = min(fw * R.uniform(0.5, 0.85), 24); sh = sw * (0.5 if kind == "wide" else 1.0)
+        if h - sh - 1 < z_min: continue
+        z = R.uniform(z_min, h - sh - 1)
+        off = R.uniform(-(fw - sw) / 2, (fw - sw) / 2)
+        px, py = rot(x, y, a, du, dv); px, py = rot(px, py, fa, off, -0.2)
+        panel(b, px, py, z, fa, sw, sh, pick(kind))
+    if R.random() < blade:     # vertical blade sign sticking out at a front corner
+        side = R.choice([-1, 1]); bh = min(h - 4, R.uniform(8, 18))
+        if bh > 4:
+            bx, by = rot(x, y, a, side * (w / 2 - 0.8), -d / 2 - 1.0)
+            panel(b, bx, by, R.uniform(3.5, max(3.6, h - bh - 1)), a + math.pi / 2, 2.0, bh, pick("tall"), depth=0.4)
+    if R.random() < roof:      # rooftop billboard on legs
+        bw = min(w * 0.9, 20); bh = bw * 0.5
+        rx, ry = rot(x, y, a, 0, -d / 2 + 1.5)
+        for k in (-1, 1):
+            lx, ly = rot(rx, ry, a, k * bw * 0.35, 0.6); b.box(lx, ly, h, 0.4, 0.4, 2.0, a, M_frame)
+        panel(b, rx, ry, h + 2.0, a, bw, bh, pick("wide"))
+    if R.random() < stack:     # Shibuya corner stack of screens
+        cx, cy = rot(x, y, a, -w / 2 - 0.3, -d / 2 - 0.3)
+        z = z_min
+        for k in range(int(R.integers(3, 6))):
+            kind = R.choice(["wide", "square"]); sw = R.uniform(7, 14); sh = sw * (0.5 if kind == "wide" else 1.0)
+            if z + sh > h + 6: break
+            panel(b, cx + 0.0, cy, z, a - math.pi / 4, sw, sh, pick(kind), depth=0.5)
+            z += sh + 0.6
+
+def holo_texture(name, kind, col):
+    S = 64; yy, xx = np.mgrid[0:S, 0:S]
+    m = np.zeros((S, S), bool)
+    if kind == "idol":
+        m |= (xx - 32) ** 2 + (yy - 18) ** 2 < 11 ** 2                     # head
+        m |= ((yy > 8) & (yy < 40) & (abs(xx - 32) < 15) & ((xx - 32) ** 2 + (yy - 22) ** 2 < 17 ** 2))  # hair
+        m |= (yy > 30) & (abs(xx - 32) < 6 + (yy - 30) * 0.5)               # body
+    elif kind == "fox":
+        m |= (xx - 32) ** 2 + (yy - 38) ** 2 < 18 ** 2
+        for s_ in (-1, 1):
+            m |= (yy > 6) & (yy < 28) & (abs(xx - (32 + s_ * 14)) < (yy - 6) * 0.45)
+    else:  # koi
+        m |= ((xx - 28) / 20.0) ** 2 + ((yy - 32) / 9.0) ** 2 < 1
+        m |= (xx > 44) & (abs(yy - 32) < (xx - 44) * 0.9)
+    a = np.zeros((S, S, 4)); a[..., :3] = col; a[..., 3] = m * 0.75
+    a[::3, :, 3] *= 0.35                                               # scanlines
+    edge = m & ~np.roll(m, 1, 0) | m & ~np.roll(m, 1, 1)
+    a[edge, :3] = 255; a[edge, 3] = 1.0
+    img = bpy.data.images.new(name, S, S, alpha=True)
+    img.pixels.foreach_set((a[::-1] / [255, 255, 255, 1]).astype(np.float32).ravel()); img.pack()
+    m_ = bpy.data.materials.new(name); m_.use_nodes = True
+    nt = m_.node_tree; bsdf = nt.nodes["Principled BSDF"]
+    t = nt.nodes.new("ShaderNodeTexImage"); t.image = img; t.interpolation = 'Closest'
+    nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(t.outputs["Color"], bsdf.inputs["Emission Color"])
+    nt.links.new(t.outputs["Alpha"], bsdf.inputs["Alpha"])
+    bsdf.inputs["Emission Strength"].default_value = 2.5
+    m_.use_backface_culling = False
+    try: m_.surface_render_method = 'BLENDED'
+    except Exception: m_.blend_method = 'BLEND'
+    MATS[name] = m_
+    return m_
+
+HOLO = {k: holo_texture("Holo_" + k, k, c) for k, c in (("idol", (120, 230, 255)), ("fox", (255, 150, 220)), ("koi", (255, 170, 80)))}
+
+def hologram(b, x, y, z, size, kind, a=0.0):
+    """Two crossed see-through planes, readable from every side."""
+    m = HOLO[kind]
+    for k in (0, math.pi / 2):
+        ca, sa = math.cos(a + k) * size / 2, math.sin(a + k) * size / 2
+        b.face([(x - ca, y - sa, z), (x + ca, y + sa, z), (x + ca, y + sa, z + size), (x - ca, y - sa, z + size)],
+               [(0, 0), (1, 0), (1, 1), (0, 1)], m)
+    b.cyl(x, y, z - 1.0, size * 0.12, 0.6, M_neon["mint"], segs=8)    # projector ring
 
 # --- mesh builder ------------------------------------------------------------------
 class MB:
@@ -368,6 +532,7 @@ def build_trade_center():
             if R.random() < 0.5:   # chimneys
                 cx_, cy_ = rot(hx, hy, a, R.uniform(-4, 4), R.uniform(-6, 6))
                 b.box(cx_, cy_, zt + 2, 0.8, 1.2, 3.4, a, cornice, us=2, vs=2)
+        decorate(b, x, y, a, 30, 22, 4.5 + fl * FH, screens=int(R.random() < 0.3), blade=0.35, roof=0.0, z_min=5.0)
         for k in (-1, 1):
             lx, ly = rot(x, y, a, k * 12, -15.5); lamp(p, lx, ly)
     # central square: plague column + fountain + statue (trade_center.jpg)
@@ -425,6 +590,7 @@ def build_lil_sapporo():
         if R.random() < 0.35:   # shop sign on the street side
             sx, sy = rot(x, y, a, R.uniform(-6, 6), -9.2)
             b.box(sx, sy, 3.2, 5, 0.3, 1.0, a, signm[R.integers(3)])
+        decorate(b, x, y, a, 22, 18, fl * 3, screens=int(R.random() < 0.45), blade=0.4, roof=0.15)
     # Odori park: grass strip, two rows of trees, fountains, lamps
     cx, cy = (s0[0] + s1[0]) / 2, (s0[1] + s1[1]) / 2
     p.box(cx, cy, 0, L - 10, 26, 0.15, ang, M_grass, top=M_grass, us=8, vs=8, tile_top=8)
@@ -467,6 +633,7 @@ def build_bullshit():
             ex, ey = rot(x, y, a, k * 9, 0); b.box(ex, ey, 25.2, 3, 4, 2.2, a, panel, top=M_roof)
         dx, dy = rot(x, y, a, R.uniform(-12, 12), -6.6)
         b.box(dx, dy, 0, 2, 1.2, 2.6, a, M_neon["warm"])   # lit entrance
+        decorate(b, x, y, a, 36, 12, 25.2, screens=0, blade=0.0, roof=0.12)
     for (x, y) in ch:
         b.cyl(x, y, 0, 5.5, 85, M_chim, segs=8, r_top=3.4, us=8, vs=20)
         b.box(x, y, 85, 0.6, 0.6, 0.6, 0, M_neon["pink"])
@@ -609,6 +776,7 @@ def build_new_otso():
         if R.random() < 0.6:
             b.box(x, y, h, 16, 16, R.uniform(6, 20), a, tower, top=M_roof, inset=R.choice([0, 3, 7]), us=12, vs=12.8)
         b.box(x, y, h, 22.4, 22.4, 0.4, a, crown[R.integers(4)], top=False)
+        decorate(b, x, y, a, 22, 22, h, screens=int(R.integers(1, 4)), blade=0.6, roof=0.35, stack=0.3)
     # arena: moat ring, dome, glowing band, four causeways, banners for the communities
     p.cyl(ax, ay, 0, 92, 0.1, M_paving, segs=32, us=8, vs=8)
     p.cyl(ax, ay, 0, 80, 0.2, M_water, segs=32, us=10, vs=10)
@@ -617,6 +785,7 @@ def build_new_otso():
     b.cyl(ax, ay, 7.2, 55.5, 1.0, M_neon["pink"], segs=24, cap=False)
     b.sphere(ax, ay, 8.2, 55, dome, segs=24, rings=6, hemi=True, scale=(1, 1, 0.62))
     b.cyl(ax, ay, 42, 6, 2, M_neon["mint"], segs=12)
+    hologram(p, ax, ay, 46, 42, "idol", a=0.3)      # giant idol projected above the arena
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2
         bx, by = ax + 73 * math.cos(a), ay + 73 * math.sin(a)
@@ -651,6 +820,7 @@ def build_what_hell():
             b.box(x, y, 0, 24, 24, h, a, glass, top=M_roof, us=12, vs=12)
             b.box(x, y, h, 18, 18, 14, a, glass, top=gold, inset=6, us=12, vs=12)
             b.cyl(x, y, h + 14, 0.4, 16, gold, segs=4, r_top=0.05)
+            decorate(b, x, y, a, 24, 24, h, screens=1, blade=0.0, roof=0.0, z_min=60)
             continue
         b.box(x, y, 0, 18, 14, 4, a, villa, top=M_roof, us=12, vs=12)
         ux, uy = rot(x, y, a, 3, 2); b.box(ux, uy, 4, 14, 12, 3.6, a, villa, top=M_roof, us=12, vs=12)
@@ -695,19 +865,21 @@ def build_kitaygorod():
         b.box(x, y, 5, 15, 15, h, a, facs[R.integers(3)], top=M_roof, us=12, vs=12, u0=R.integers(4) / 4)
         if R.random() < 0.5:
             b.box(x, y, h + 5, 9, 9, R.uniform(4, 14), a, facs[R.integers(3)], top=M_roof, us=12, vs=12)
-        for _ in range(int(R.integers(1, 4))):   # vertical blade signs + horizontal boards on the street walls
-            side = R.integers(4); off = R.uniform(-5, 5)
-            du, dv = [(off, -7.8), (off, 7.8), (-7.8, off), (7.8, off)][side]
-            sx, sy = rot(x, y, a, du, dv)
-            if R.random() < 0.6:
-                b.box(sx, sy, R.uniform(6, 10), 0.4 if side < 2 else 1.2, 1.2 if side < 2 else 0.4, R.uniform(5, 12), a, neon[R.integers(4)])
-            else:
-                b.box(sx, sy, 5.2, 6 if side < 2 else 0.3, 0.3 if side < 2 else 6, 1.4, a, neon[R.integers(4)])
-        if R.random() < 0.25:   # rooftop billboard
-            b.box(x, y, h + 5, 12, 0.5, 5, a + R.choice([0, 1.57]), neon[R.integers(4)])
+        decorate(b, x, y, a, 15, 15, h + 5, screens=int(R.integers(2, 5)), blade=0.9, roof=0.4, stack=0.5, z_min=5.5)
+        if R.random() < 0.12:   # ad-hologram floating over the crossing
+            hx, hy = rot(x, y, a, 11.5, -11.5)
+            hologram(p, hx, hy, 16, R.uniform(10, 16), ["idol", "fox", "koi"][R.integers(3)], a=R.uniform(0, 3))
         for k in range(3):   # lantern strings across the street
             lx, ly = rot(x, y, a, -6 + k * 6, -11)
             p.sphere(lx, ly, 6.5, 0.4, M_neon["pink"] if k % 2 else M_neon["warm"], segs=6, rings=3)
+    zebra = mat("ZebraWhite", color=(225, 225, 225))
+    for (x, y, a) in lots(POLY[name], 0, 17, 17, 6, inset=4)[::5]:   # crossings at some street corners
+        cx, cy = x + 11.5, y - 11.5
+        for k in range(-2, 3):
+            p.box(cx + k * 1.2, cy - 6.5, 0.02, 0.6, 3.0, 0.02, 0, zebra)
+            p.box(cx - 6.5, cy + k * 1.2, 0.02, 3.0, 0.6, 0.02, 0, zebra)
+        for k in range(-4, 5):   # diagonal scramble
+            p.box(cx + k * 0.9, cy + k * 0.9, 0.02, 0.5, 2.4, 0.02, math.pi / 4, zebra)
     b.finish(c); p.finish(c)
 
 # =====================================================================================
@@ -728,12 +900,14 @@ def build_furry():
         if top == 0: b.box(x, y, h, 14, 14, R.uniform(8, 20), a, m, top=M_roof, us=12, vs=12.8)
         elif top == 1: b.cyl(x, y, h, 9, R.uniform(4, 10), m, segs=10, us=12, vs=12.8, top_m=M_roof)
         b.box(x, y, h + 0.1, 3, 3, 3, a, M_neon[["pink", "mint", "lav"][R.integers(3)]])
+        decorate(b, x, y, a, 22, 22, h, screens=int(R.integers(1, 3)), blade=0.3, roof=0.3, stack=0.2)
     # convention park: lawn, path ring, the bean, a stage and tents (furry_type_shi.jpg)
     x, y = pk
     p.cyl(x, y, 0, 50, 0.15, M_grass, segs=24, us=8, vs=8)
     p.cyl(x, y, 0.15, 30, 0.05, M_paving, segs=24, us=8, vs=8)
     chrome = mat("FU_Chrome", color=(200, 196, 220), rough=0.05, metal=1.0)
     p.sphere(x, y, 3.0, 7.0, chrome, segs=16, rings=6, scale=(1.5, 1.0, 0.65))
+    hologram(p, x - 22, y + 18, 3, 22, "fox", a=0.8)   # convention mascot hologram
     sx, sy = x + 20, y - 22
     p.box(sx, sy, 0, 16, 9, 1.4, 0.6, M_paving)
     bx, by = rot(sx, sy, 0.6, 0, 4.2); p.box(bx, by, 1.4, 16, 0.3, 7, 0.6, M_neon["pink"])
@@ -767,6 +941,7 @@ def build_rabotyagi():
         if kind == "hall":
             hh = R.uniform(8, 14)
             b.box(x, y, 0, 40, 28, hh, a, hall, top=False, us=12, vs=hh)
+            decorate(b, x, y, a, 40, 28, hh + 3.5, screens=0, blade=0.0, roof=0.2)
             for k in range(5):   # sawtooth roof
                 ux, uy = rot(x, y, a, -16 + k * 8, 0)
                 b.box(ux, uy, hh, 8, 28, 3.5, a, corr, inset=0, us=4, vs=4, top=M_roof)
