@@ -544,6 +544,8 @@ def sidewalks(p, blocks, m):
     for blk in blocks:
         p.poly([q for q, _ in blk], 0.15, m)
 
+RIVER_PAD = RIVER_W / 2 + 3   # keep lamps and trees out of the water
+
 def street_lamps(p, blocks, m=None, every=24, max_rank=1):
     for blk in blocks:
         for i in range(len(blk)):
@@ -552,7 +554,9 @@ def street_lamps(p, blocks, m=None, every=24, max_rank=1):
             L = math.dist(A, B)
             for t in np.arange(6, L - 4, every):
                 ux, uy = (B[0] - A[0]) / L, (B[1] - A[1]) / L
-                lamp(p, A[0] + ux * t - uy * 1.2, A[1] + uy * t + ux * 1.2)
+                x, y = A[0] + ux * t - uy * 1.2, A[1] + uy * t + ux * 1.2
+                if river_d((x, y)) < RIVER_PAD: continue   # blocks can span the river
+                lamp(p, x, y, m)
 
 def street_trees(p, blocks, every=11, max_rank=2):
     for blk in blocks:
@@ -562,7 +566,9 @@ def street_trees(p, blocks, every=11, max_rank=2):
             L = math.dist(A, B)
             for t in np.arange(5, L - 4, every):
                 ux, uy = (B[0] - A[0]) / L, (B[1] - A[1]) / L
-                tree_round(p, A[0] + ux * t - uy * 1.6, A[1] + uy * t + ux * 1.6, 0.15, R.uniform(0.8, 1.1))
+                x, y, s = A[0] + ux * t - uy * 1.6, A[1] + uy * t + ux * 1.6, R.uniform(0.8, 1.1)
+                if river_d((x, y)) < RIVER_PAD: continue
+                tree_round(p, x, y, 0.15, s)
 
 def street_ad(b, x, y, a, w, d, h, rate, z_max=18.0):
     """One ad on a main-street front, low enough to be read from the pavement."""
