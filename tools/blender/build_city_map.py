@@ -280,38 +280,6 @@ def panel(b, x, y, z, a, w, h, m, depth=0.25):
     """Flat screen whose -Y side faces outward at angle a (texture spans the face)."""
     b.box(x, y, z, w, depth, h, a, m, top=M_frame, us=w, vs=h)
 
-def decorate(b, x, y, a, w, d, h, screens=1, blade=0.5, roof=0.3, stack=0.0, z_min=4.0):
-    """Hang Shibuya-style ads on a w x d x h box at (x, y) rotated by a."""
-    faces = [(0, -d / 2, a, w), (w / 2, 0, a + math.pi / 2, d), (-w / 2, 0, a - math.pi / 2, d), (0, d / 2, a + math.pi, w)]
-    for _ in range(screens):
-        du, dv, fa, fw = faces[0] if R.random() < 0.6 else faces[R.integers(1, 4)]
-        kind = R.choice(["wide", "wide", "square"])
-        sw = min(fw * R.uniform(0.5, 0.85), 24); sh = sw * (0.5 if kind == "wide" else 1.0)
-        if h - sh - 1 < z_min: continue
-        z = R.uniform(z_min, h - sh - 1)
-        off = R.uniform(-(fw - sw) / 2, (fw - sw) / 2)
-        px, py = rot(x, y, a, du, dv); px, py = rot(px, py, fa, off, -0.2)
-        panel(b, px, py, z, fa, sw, sh, pick(kind))
-    if R.random() < blade:     # vertical blade sign sticking out at a front corner
-        side = R.choice([-1, 1]); bh = min(h - 4, R.uniform(8, 18))
-        if bh > 4:
-            bx, by = rot(x, y, a, side * (w / 2 - 0.8), -d / 2 - 1.0)
-            panel(b, bx, by, R.uniform(3.5, max(3.6, h - bh - 1)), a + math.pi / 2, 2.0, bh, pick("tall"), depth=0.4)
-    if R.random() < roof:      # rooftop billboard on legs
-        bw = min(w * 0.9, 20); bh = bw * 0.5
-        rx, ry = rot(x, y, a, 0, -d / 2 + 1.5)
-        for k in (-1, 1):
-            lx, ly = rot(rx, ry, a, k * bw * 0.35, 0.6); b.box(lx, ly, h, 0.4, 0.4, 2.0, a, M_frame)
-        panel(b, rx, ry, h + 2.0, a, bw, bh, pick("wide"))
-    if R.random() < stack:     # Shibuya corner stack of screens
-        cx, cy = rot(x, y, a, -w / 2 - 0.3, -d / 2 - 0.3)
-        z = z_min
-        for k in range(int(R.integers(3, 6))):
-            kind = R.choice(["wide", "square"]); sw = R.uniform(7, 14); sh = sw * (0.5 if kind == "wide" else 1.0)
-            if z + sh > h + 6: break
-            panel(b, cx + 0.0, cy, z, a - math.pi / 4, sw, sh, pick(kind), depth=0.5)
-            z += sh + 0.6
-
 def holo_texture(name, kind, col):
     S = 64; yy, xx = np.mgrid[0:S, 0:S]
     m = np.zeros((S, S), bool)
@@ -384,10 +352,10 @@ class MB:
         if top is not False:
             self.face(T, [(a / tile_top, b / tile_top) for a, b in tl], top or side)
 
-    def cyl(self, x, y, z0, r, h, m, segs=8, r_top=None, cap=True, us=None, vs=None, top_m=None):
+    def cyl(self, x, y, z0, r, h, m, segs=8, r_top=None, cap=True, us=None, vs=None, top_m=None, phase=0.0):
         r_top = r if r_top is None else r_top
         us = us or 2 * math.pi * r; vs = vs or h
-        ring = lambda rr, z: [(x + rr * math.cos(2 * math.pi * i / segs), y + rr * math.sin(2 * math.pi * i / segs), z) for i in range(segs)]
+        ring = lambda rr, z: [(x + rr * math.cos(2 * math.pi * i / segs + phase), y + rr * math.sin(2 * math.pi * i / segs + phase), z) for i in range(segs)]
         B, T = ring(r, z0), ring(r_top, z0 + h)
         circ = 2 * math.pi * r
         for i in range(segs):
@@ -447,35 +415,8 @@ class MB:
         return ob
 
 # --- lots -----------------------------------------------------------------------
-def lots(poly, ang_deg, lw, ld, street, inset=5.0, excl=(), jitter=0.0, river_clear=RIVER_W / 2 + 6):
-    a = math.radians(ang_deg); ca, sa = math.cos(a), math.sin(a)
-    cx, cy = centroid(poly)
-    loc = [((x - cx) * ca + (y - cy) * sa, -(x - cx) * sa + (y - cy) * ca) for x, y in poly]
-    u0, u1 = min(p[0] for p in loc), max(p[0] for p in loc)
-    v0, v1 = min(p[1] for p in loc), max(p[1] for p in loc)
-    out = []
-    su, sv = lw + street, ld + street
-    for u in np.arange(u0 + su / 2, u1, su):
-        for v in np.arange(v0 + sv / 2, v1, sv):
-            uu, vv = u + (R.random() - 0.5) * jitter, v + (R.random() - 0.5) * jitter
-            x, y = cx + uu * ca - vv * sa, cy + uu * sa + vv * ca
-            cs = [(x + du * ca - dv * sa, y + du * sa + dv * ca) for du in (-lw / 2, lw / 2) for dv in (-ld / 2, ld / 2)]
-            if not all(pip(c, poly) and dedge(c, poly) > inset for c in cs + [(x, y)]):
-                continue
-            if min(river_d(c) for c in cs + [(x, y)]) < river_clear:
-                continue
-            if any(math.hypot(x - ex, y - ey) < er + math.hypot(lw, ld) / 2 for ex, ey, er in excl):
-                continue
-            out.append((x, y, a))
-    return out
-
 def rot(x, y, a, du, dv):
     return (x + du * math.cos(a) - dv * math.sin(a), y + du * math.sin(a) + dv * math.cos(a))
-
-def tree_pine(b, x, y, z, s=1.0):
-    b.cyl(x, y, z, 0.25 * s, 1.5 * s, M_bark, segs=4)
-    b.cyl(x, y, z + 1.2 * s, 2.0 * s, 4.0 * s, M_pine, segs=5, r_top=0, us=4, vs=4)
-    b.cyl(x, y, z + 3.4 * s, 1.4 * s, 3.4 * s, M_pine, segs=5, r_top=0, us=4, vs=4)
 
 def tree_round(b, x, y, z, s=1.0):
     b.cyl(x, y, z, 0.2 * s, 2.2 * s, M_bark, segs=4)
@@ -497,44 +438,229 @@ def zone_coll(name):
 def ground(name, coll, m=M_asphalt):
     g = MB("Ground_" + name); g.poly(POLY[name], 0.0, m); g.finish(coll)
 
+# --- street network: recursive block splitting --------------------------------------
+# Each district is cut again and again by streets at slightly random angles, so
+# streets are rarely parallel. Edge labels remember the street rank:
+# 0 = district boundary / avenue, 1 = main street, 2+ = side streets and lanes.
+def parea(poly):
+    return 0.5 * sum(poly[i][0][0] * poly[(i + 1) % len(poly)][0][1] - poly[(i + 1) % len(poly)][0][0] * poly[i][0][1]
+                     for i in range(len(poly)))
+
+def clip_half(poly, n, c, off, lab):
+    """Keep the part of a labelled polygon where n.(p-c) >= off; the cut edge gets `lab`."""
+    out = []; m = len(poly)
+    d = lambda q: n[0] * (q[0] - c[0]) + n[1] * (q[1] - c[1]) - off
+    for i in range(m):
+        (P, lp), (Q, _) = poly[i], poly[(i + 1) % m]
+        dp, dq = d(P), d(Q)
+        if dp >= 0:
+            out.append((P, lp))
+        if (dp >= 0) != (dq >= 0):
+            t = dp / (dp - dq); I = (P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t)
+            out.append((I, lab if dp >= 0 else lp))
+    return out if len(out) >= 3 else None
+
+def split_blocks(poly, target, widths, jitter, depth=0):
+    A = parea(poly)
+    if depth >= len(widths) + 4 or A < target * R.uniform(0.7, 1.4):
+        return [poly]
+    m = len(poly)
+    L, i = max((math.dist(poly[k][0], poly[(k + 1) % m][0]), k) for k in range(m))
+    P, Q = poly[i][0], poly[(i + 1) % m][0]
+    ux, uy = (Q[0] - P[0]) / L, (Q[1] - P[1]) / L
+    cx = sum(q[0][0] for q in poly) / m; cy = sum(q[0][1] for q in poly) / m
+    t = R.uniform(-0.18, 0.18) * L
+    c = (cx + ux * t, cy + uy * t)
+    ang = math.atan2(uy, ux) + R.uniform(-jitter, jitter)   # cut normal ~ along the longest edge
+    n = (math.cos(ang), math.sin(ang))
+    w = widths[min(depth, len(widths) - 1)]
+    rank = min(depth + 1, 3)
+    out = []
+    for sgn in (1, -1):
+        half = clip_half(poly, (n[0] * sgn, n[1] * sgn), c, w / 2, rank)
+        if half and abs(parea(half)) > 60:
+            out += split_blocks(half, target, widths, jitter, depth + 1)
+    return out
+
+def obb(x, y, a, w, d):
+    ca, sa = math.cos(a), math.sin(a)
+    return [(x + u * ca - v * sa, y + u * sa + v * ca) for u, v in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))]
+
+def overlap(A, B):
+    for poly in (A, B):
+        for i in range(4):
+            ex, ey = poly[(i + 1) % 4][0] - poly[i][0], poly[(i + 1) % 4][1] - poly[i][1]
+            nx, ny = -ey, ex
+            pa = [nx * p_[0] + ny * p_[1] for p_ in A]; pb = [nx * p_[0] + ny * p_[1] for p_ in B]
+            if max(pa) < min(pb) or max(pb) < min(pa):
+                return False
+    return True
+
+class Excl:
+    """Places that stay free of buildings: circles and capsules (x0, y0, x1, y1, r)."""
+    def __init__(self, circles=(), capsules=()):
+        self.c, self.k = list(circles), list(capsules)
+    def hit(self, q, pad=0.0):
+        return any(math.hypot(q[0] - x, q[1] - y) < r + pad for x, y, r in self.c) or \
+               any(dseg(q, (x0, y0), (x1, y1)) < r + pad for x0, y0, x1, y1, r in self.k)
+
+def lay_out(zone, st, excl):
+    """Cut the zone into blocks and line every block edge with buildings.
+    Returns blocks and frontage slots (x, y, a, w, d, rank) with a facing the street (-y)."""
+    P = POLY[zone]
+    if sum(P[i][0] * P[(i + 1) % len(P)][1] - P[(i + 1) % len(P)][0] * P[i][1] for i in range(len(P))) < 0:
+        P = P[::-1]
+    blocks = split_blocks([(q, 0) for q in P], st["block"], st["widths"], st["jitter"])
+    slots, placed = [], []
+    clear = RIVER_W / 2 + 4
+    for blk in blocks:
+        pts = [q for q, _ in blk]; m = len(blk)
+        for i in range(m):
+            (A, rank), (B, _) = blk[i], blk[(i + 1) % m]
+            L = math.dist(A, B)
+            if L < 8: continue
+            ux, uy = (B[0] - A[0]) / L, (B[1] - A[1]) / L; nx, ny = -uy, ux   # inward normal (CCW)
+            a = math.atan2(uy, ux)
+            t = R.uniform(0, 2)
+            while t < L - 6:
+                w = min(R.uniform(*st["width"]), L - t)
+                d = R.uniform(*st["depth"])
+                if w < 6: break
+                for _ in range(2):
+                    sb = st["setback"]
+                    x = A[0] + ux * (t + w / 2) + nx * (sb + d / 2); y = A[1] + uy * (t + w / 2) + ny * (sb + d / 2)
+                    fp = obb(x, y, a, w, d)
+                    ok = all(pip(q, pts) for q in fp) and all(dedge(q, P) > 6 for q in fp) \
+                        and all(river_d(q) > clear for q in fp + [(x, y)]) and not any(excl.hit(q, 2) for q in fp + [(x, y)]) \
+                        and not any(overlap(fp, o) for o in placed)
+                    if ok: break
+                    d *= 0.6
+                if ok:
+                    placed.append(fp); slots.append((x, y, a, w, d, rank))
+                t += w + R.uniform(*st["gap"])
+    return blocks, slots
+
+def sidewalks(p, blocks, m):
+    for blk in blocks:
+        p.poly([q for q, _ in blk], 0.15, m)
+
+def street_lamps(p, blocks, m=None, every=24, max_rank=1):
+    for blk in blocks:
+        for i in range(len(blk)):
+            (A, rank), (B, _) = blk[i], blk[(i + 1) % len(blk)]
+            if rank > max_rank: continue
+            L = math.dist(A, B)
+            for t in np.arange(6, L - 4, every):
+                ux, uy = (B[0] - A[0]) / L, (B[1] - A[1]) / L
+                lamp(p, A[0] + ux * t - uy * 1.2, A[1] + uy * t + ux * 1.2)
+
+def street_trees(p, blocks, every=11, max_rank=2):
+    for blk in blocks:
+        for i in range(len(blk)):
+            (A, rank), (B, _) = blk[i], blk[(i + 1) % len(blk)]
+            if rank > max_rank: continue
+            L = math.dist(A, B)
+            for t in np.arange(5, L - 4, every):
+                ux, uy = (B[0] - A[0]) / L, (B[1] - A[1]) / L
+                tree_round(p, A[0] + ux * t - uy * 1.6, A[1] + uy * t + ux * 1.6, 0.15, R.uniform(0.8, 1.1))
+
+def street_ad(b, x, y, a, w, d, h, rate, z_max=18.0):
+    """One ad on a main-street front, low enough to be read from the pavement."""
+    if R.random() > rate or h < 7: return
+    if R.random() < 0.55:
+        kind = R.choice(["wide", "square"]); sw = min(w * R.uniform(0.45, 0.75), 14); sh = sw * (0.5 if kind == "wide" else 1.0)
+        z = R.uniform(4.0, max(4.1, min(z_max, h - 1) - sh))
+        if z + sh > h: return
+        px, py = rot(x, y, a, R.uniform(-(w - sw) / 2, (w - sw) / 2), -d / 2 - 0.2)
+        panel(b, px, py, z, a, sw, sh, pick(kind))
+    else:   # blade sign sticking out over the pavement
+        bh = min(h - 4, R.uniform(6, 12))
+        bx, by = rot(x, y, a, R.choice([-1, 1]) * (w / 2 - 0.8), -d / 2 - 1.0)
+        panel(b, bx, by, 3.5, a + math.pi / 2, 1.8, bh, pick("tall"), depth=0.4)
+
+def pool(prefix, specs):
+    """Several facade materials per district so neighbours never share one."""
+    return [fac_mat(f"{prefix}_{i}", *s[:2], **(s[2] if len(s) > 2 else {})) for i, s in enumerate(specs)]
+
+class Picker:
+    """Picks a facade different from the previous one along the street."""
+    def __init__(self, mats): self.m, self.last = mats, None
+    def __call__(self):
+        k = self.last
+        while k == self.last: k = int(R.integers(len(self.m)))
+        self.last = k; return self.m[k]
+
+def roof_clutter(b, x, y, a, w, d, z, m):
+    for _ in range(int(R.integers(0, 4))):
+        cx, cy = rot(x, y, a, R.uniform(-w / 3, w / 3), R.uniform(-d / 3, d / 3))
+        s = R.uniform(1.2, 3.5); b.box(cx, cy, z, s, s * R.uniform(0.6, 1.4), R.uniform(0.8, 2.6), a, m, top=M_roof)
+    if R.random() < 0.3:
+        cx, cy = rot(x, y, a, R.uniform(-w / 3, w / 3), R.uniform(-d / 3, d / 3))
+        b.cyl(cx, cy, z + 1.2, 1.2, 2.2, M_metal, segs=8)
+        for k in range(4):
+            lx, ly = rot(cx, cy, a, (k % 2 - 0.5) * 1.6, (k // 2 - 0.5) * 1.6); b.box(lx, ly, z, 0.15, 0.15, 1.2, a, M_metal)
+
+# --- shared building pieces -------------------------------------------------------------
+def gable(b, x, y, a, w, d, z, h, m):
+    """Pitched roof, ridge along the street (local x)."""
+    P = lambda u, v, zz: (*rot(x, y, a, u, v), zz)
+    hw, hd = w / 2, d / 2; s = math.hypot(hd, h)
+    b.face([P(-hw, -hd, z), P(hw, -hd, z), P(hw, 0, z + h), P(-hw, 0, z + h)], [(0, 0), (w / 4, 0), (w / 4, s / 4), (0, s / 4)], m)
+    b.face([P(hw, hd, z), P(-hw, hd, z), P(-hw, 0, z + h), P(hw, 0, z + h)], [(0, 0), (w / 4, 0), (w / 4, s / 4), (0, s / 4)], m)
+    b.face([P(-hw, hd, z), P(-hw, -hd, z), P(-hw, 0, z + h)], [(0, 0), (d / 4, 0), (d / 8, h / 4)], m)
+    b.face([P(hw, -hd, z), P(hw, hd, z), P(hw, 0, z + h)], [(0, 0), (d / 4, 0), (d / 8, h / 4)], m)
+
+def shop_pool(prefix, cols, n=3):
+    out = []
+    for i in range(n):
+        c_, e_ = facade(f"{prefix}_Shop{i}", (46, 42, 50), (30, 28, 36), cols, p_lit=0.8, win=(2, 3, 14, 15), floors=1, noise=10)
+        out.append(mat(f"{prefix}_Shop{i}", c_, emit_img=e_, emit=1.4))
+    return out
+
+STONE_COLS = [(228, 214, 188), (214, 186, 140), (222, 170, 150), (196, 204, 188), (236, 232, 224), (186, 194, 206), (206, 190, 170), (216, 196, 200)]
+
 # =====================================================================================
-# TRADE CENTER: old money, Victorian blocks, pedestrian streets, central square
+# TRADE CENTER: old money, Victorian row houses on winding streets, central square
 # =====================================================================================
 def build_trade_center():
-    name = "trade_center"; c = zone_coll(name); ground(name, c, M_paving)
+    name = "trade_center"; c = zone_coll(name); ground(name, c)
     b, p = MB("Buildings_" + name), MB("Props_" + name)
-    stone = [fac_mat("TC_FacadeCream", mix((236, 224, 205), LAV, 0.25), (40, 34, 58), [WARM, mix(WARM, PINK, 0.3)],
-                     p_lit=0.45, win=(5, 2, 11, 13), arch=True, band=mix((236, 224, 205), DEEP, 0.3), cell=16),
-             fac_mat("TC_FacadeLav", mix(LAV, (240, 230, 235), 0.35), (40, 34, 58), [WARM, MINT],
-                     p_lit=0.4, win=(5, 2, 11, 13), arch=True, band=mix(LAV, DEEP, 0.4))]
-    shop_c, shop_e = facade("TC_Shopfront", (60, 50, 72), (30, 26, 44), [WARM, mix(WARM, (255, 255, 255), 0.3)],
-                            p_lit=0.85, win=(2, 3, 14, 15), floors=1, noise=10)
-    shop = mat("TC_Shopfront", shop_c, emit_img=shop_e, emit=1.8)
-    slate = mat("TC_Slate", plain("tx_slate", mix(DEEP, (50, 60, 70), 0.5), 16, "h", step=4))
-    patina = mat("TC_Patina", plain("tx_patina", mix(MINT, (90, 120, 110), 0.45), 22))
-    cornice = mat("TC_Cornice", plain("tx_cornice", mix((236, 224, 205), LAV, 0.45), 12, "v", step=4))
+    stone = Picker(pool("TC_Facade", [(col, mix(col, DEEP, 0.75), dict(arch=i % 2 == 0, band=mix(col, DEEP, 0.25)))
+                                      for i, col in enumerate(STONE_COLS)]))
+    shops = shop_pool("TC", [WARM, (255, 236, 200), (255, 190, 120)])
+    slate = mat("TC_Slate", plain("tx_slate", (58, 64, 74), 16, "h", step=4))
+    copper = mat("TC_Copper", plain("tx_copper", (150, 92, 70), 16, "h", step=4))
+    patina = mat("TC_Patina", plain("tx_patina", (112, 160, 140), 22))
+    cornice = mat("TC_Cornice", plain("tx_cornice", (232, 226, 214), 12, "v", step=4))
     sq = W(*TC_SQUARE); lm = W(*LANDMARK)
+    blocks, slots = lay_out(name, dict(block=4200, widths=[13, 9, 7, 6], jitter=0.35, width=(9, 18), depth=(12, 18),
+                                       gap=(0, 0.5), setback=0.5), Excl([(sq[0], sq[1], 34), (lm[0], lm[1], 27)]))
+    sidewalks(p, blocks, M_paving)
     FH = 3.6
-    for (x, y, a) in lots(POLY[name], -36.6, 30, 22, 7, inset=4, excl=[(sq[0], sq[1], 34), (lm[0], lm[1], 26)]):
-        fl = int(R.integers(4, 6)); m = stone[R.integers(2)]
-        for half in (-1, 1):   # two narrow houses per lot so the street wall varies
-            hx, hy = rot(x, y, a, half * 7.5, 0)
-            f = fl - (R.random() < 0.3)
-            b.box(hx, hy, 0, 15, 22, 4.5, a, shop, top=False, us=12, vs=4.5)
-            b.box(hx, hy, 4.5, 15, 22, f * FH, a, m, top=False, us=12, vs=4 * FH, u0=R.integers(4) / 4)
-            zt = 4.5 + f * FH
-            b.box(hx, hy, zt, 15.8, 22.8, 0.6, a, cornice, us=2, vs=0.6)
-            b.box(hx, hy, zt + 0.6, 15, 22, 3.6, a, slate, inset=2.6, us=4, vs=4)
-            if R.random() < 0.15:   # corner dome
-                dx, dy = rot(hx, hy, a, half * 5.5, -8)
-                b.cyl(dx, dy, zt + 0.6, 2.6, 3.0, cornice, segs=8)
-                b.sphere(dx, dy, zt + 3.6, 2.8, patina, segs=8, rings=3, hemi=True, scale=(1, 1, 1.3))
-            if R.random() < 0.5:   # chimneys
-                cx_, cy_ = rot(hx, hy, a, R.uniform(-4, 4), R.uniform(-6, 6))
-                b.box(cx_, cy_, zt + 2, 0.8, 1.2, 3.4, a, cornice, us=2, vs=2)
-        decorate(b, x, y, a, 30, 22, 4.5 + fl * FH, screens=int(R.random() < 0.3), blade=0.35, roof=0.0, z_min=5.0)
-        for k in (-1, 1):
-            lx, ly = rot(x, y, a, k * 12, -15.5); lamp(p, lx, ly)
+    for (x, y, a, w, d, rank) in slots:
+        f = int(R.integers(3, 6)); m = stone()
+        b.box(x, y, 0, w, d, 4.5, a, shops[R.integers(len(shops))], top=False, us=12, vs=4.5)
+        b.box(x, y, 4.5, w, d, f * FH, a, m, top=False, us=12, vs=4 * FH, u0=R.integers(4) / 4)
+        zt = 4.5 + f * FH
+        b.box(x, y, zt, w + 0.6, d + 0.6, 0.6, a, cornice, us=2, vs=0.6)
+        roof = R.choice(["mansard", "mansard", "gable", "hip", "flat"])
+        if roof == "mansard": b.box(x, y, zt + 0.6, w, d, 3.6, a, slate, inset=2.2, us=4, vs=4)
+        elif roof == "gable": gable(b, x, y, a, w, d, zt + 0.6, R.uniform(3, 5), [slate, copper][R.integers(2)])
+        elif roof == "hip": b.box(x, y, zt + 0.6, w, d, R.uniform(3, 5), a, copper, inset=min(w, d) / 2 - 0.3, us=4, vs=4)
+        else:
+            b.box(x, y, zt + 0.6, w, d, 1.0, a, cornice, top=M_roof, us=2, vs=1)   # balustrade
+        if R.random() < 0.35 and w > 11:   # oriel bay on the street front
+            ox, oy = rot(x, y, a, R.uniform(-w / 4, w / 4), -d / 2 - 0.6)
+            b.box(ox, oy, 7.5, 3.6, 1.2, (f - 1) * FH, a, m, top=slate, us=12, vs=4 * FH)
+        if R.random() < 0.12:   # corner dome
+            dx, dy = rot(x, y, a, -w / 2 + 2.6, -d / 2 + 2.6)
+            b.cyl(dx, dy, zt + 0.6, 2.6, 3.0, cornice, segs=8)
+            b.sphere(dx, dy, zt + 3.6, 2.8, patina, segs=8, rings=3, hemi=True, scale=(1, 1, 1.3))
+        if R.random() < 0.5:
+            cx_, cy_ = rot(x, y, a, R.uniform(-w / 3, w / 3), R.uniform(0, d / 3))
+            b.box(cx_, cy_, zt + 2, 0.8, 1.2, 3.4, a, cornice, us=2, vs=2)
+        if rank <= 1: street_ad(b, x, y, a, w, d, zt, 0.08, z_max=10)
+    street_lamps(p, blocks, every=20, max_rank=3)
     # central square: plague column + fountain + statue (trade_center.jpg)
     x, y = sq
     p.cyl(x, y, 0.0, 34, 0.12, M_paving, segs=24, us=8, vs=8)
@@ -551,8 +677,7 @@ def build_trade_center():
         lx, ly = x + 30 * math.cos(i * 0.628), y + 30 * math.sin(i * 0.628); lamp(p, lx, ly)
     # landmark (the dark square on the map): domed trade hall
     x, y = lm; a = math.radians(-33)
-    hall = fac_mat("TC_HallFacade", mix((236, 224, 205), LAV, 0.15), (40, 34, 58), [WARM], p_lit=0.7,
-                   win=(5, 1, 11, 14), arch=True, floors=2, band=mix(LAV, DEEP, 0.3))
+    hall = fac_mat("TC_HallFacade", (236, 228, 210), (60, 56, 70), arch=True, floors=2, band=(200, 190, 176))
     b.box(x, y, 0, 40, 30, 1.2, a, cornice, us=4, vs=1.2)
     b.box(x, y, 1.2, 38, 28, 14, a, hall, top=M_roof, us=12, vs=14)
     b.box(x, y, 15.2, 39, 29, 1.0, a, cornice, us=2, vs=1)
@@ -563,7 +688,7 @@ def build_trade_center():
         cx_, cy_ = rot(x, y, a, -12.5 + i * 5, -17.5)
         b.cyl(cx_, cy_, 1.2, 0.7, 11, cornice, segs=6)
     px_, py_ = rot(x, y, a, 0, -17.5)
-    b.box(px_, py_, 12.2, 30, 4, 2.0, a, cornice, inset=0, us=2, vs=2)
+    b.box(px_, py_, 12.2, 30, 4, 2.0, a, cornice, us=2, vs=2)
     b.finish(c); p.finish(c)
 
 # =====================================================================================
@@ -572,25 +697,37 @@ def build_trade_center():
 def build_lil_sapporo():
     name = "lil_sapporo"; c = zone_coll(name); ground(name, c)
     b, p = MB("Buildings_" + name), MB("Props_" + name)
-    facs = [fac_mat("LS_FacadeWhite", (226, 226, 236), (44, 46, 66), [WARM, (240, 240, 255)], p_lit=0.4, band=(190, 190, 205)),
-            fac_mat("LS_FacadeMint", mix(MINT, (230, 240, 240), 0.5), (40, 50, 70), [WARM, MINT], p_lit=0.35, win=(2, 4, 14, 12)),
-            fac_mat("LS_FacadeLav", mix(LAV, (235, 230, 240), 0.45), (44, 40, 66), [WARM, PINK], p_lit=0.35),
-            fac_mat("LS_FacadeBrick", mix((170, 110, 110), DEEP, 0.25), (40, 34, 50), [WARM], p_lit=0.4, win=(4, 3, 12, 11))]
-    signm = [M_neon["pink"], M_neon["mint"], M_neon["warm"]]
+    facs = Picker(pool("LS_Facade", [((226, 226, 230), (70, 80, 96)), ((214, 204, 186), (70, 64, 60)), ((186, 188, 192), (60, 66, 80)),
+                                     ((160, 96, 80), (50, 44, 48), dict(band=(190, 180, 170))), ((120, 140, 160), (40, 50, 66)),
+                                     ((236, 226, 206), (90, 70, 60), dict(band=(120, 90, 70))), ((150, 160, 150), (50, 60, 60)),
+                                     ((200, 190, 200), (66, 60, 80))]))
+    shops = shop_pool("LS", [WARM, (220, 240, 255), (255, 210, 220)])
+    balc = mat("LS_Balcony", plain("tx_lsbalc", (200, 200, 204), 10, "v", step=4))
     P = POLY[name]
     s0 = ((P[0][0] + P[3][0]) / 2, (P[0][1] + P[3][1]) / 2); s1 = ((P[1][0] + P[2][0]) / 2, (P[1][1] + P[2][1]) / 2)
     ang = math.atan2(s1[1] - s0[1], s1[0] - s0[0]); L = math.dist(s0, s1)
-    park = [(s0[0] + (s1[0] - s0[0]) * t, s0[1] + (s1[1] - s0[1]) * t, 2) for t in np.linspace(0, 1, 60)]
-    for (x, y, a) in lots(P, -36.6, 24, 20, 7, inset=4, excl=park):
-        fl = int(R.choice([4, 5, 5, 5, 6])); m = facs[R.integers(len(facs))]
-        b.box(x, y, 0, 22, 18, fl * 3, a, m, top=M_roof, us=12, vs=12, u0=R.integers(4) / 4)
-        if R.random() < 0.6:
-            rx, ry = rot(x, y, a, R.uniform(-6, 6), R.uniform(-4, 4))
-            b.box(rx, ry, fl * 3, 4, 3, 2.4, a, m, top=M_roof, us=12, vs=12)
-        if R.random() < 0.35:   # shop sign on the street side
-            sx, sy = rot(x, y, a, R.uniform(-6, 6), -9.2)
-            b.box(sx, sy, 3.2, 5, 0.3, 1.0, a, signm[R.integers(3)])
-        decorate(b, x, y, a, 22, 18, fl * 3, screens=int(R.random() < 0.45), blade=0.4, roof=0.15)
+    blocks, slots = lay_out(name, dict(block=4500, widths=[14, 10, 7], jitter=0.3, width=(12, 26), depth=(12, 20),
+                                       gap=(0, 5), setback=2), Excl(capsules=[(*s0, *s1, 16)]))
+    sidewalks(p, blocks, M_paving)
+    for (x, y, a, w, d, rank) in slots:
+        f = int(R.choice([3, 4, 5, 5, 6, 7])); m = facs(); h = f * 3
+        kind = R.choice(["box", "box", "setback", "balcony", "lshape"])
+        b.box(x, y, 0, w, d, 3.5, a, shops[R.integers(len(shops))] if rank <= 2 and R.random() < 0.6 else m, top=False, us=12, vs=3.5)
+        if kind == "setback":
+            b.box(x, y, 3.5, w, d, h - 6, a, m, top=M_roof, us=12, vs=12, u0=R.integers(4) / 4)
+            sx, sy = rot(x, y, a, 0, 1.5); b.box(sx, sy, h - 2.5, w - 3, d - 3, 6, a, m, top=M_roof, us=12, vs=12); top = h + 3.5
+        elif kind == "lshape":
+            b.box(x, y, 3.5, w, d, h - 3.5, a, m, top=M_roof, us=12, vs=12, u0=R.integers(4) / 4)
+            sx, sy = rot(x, y, a, -w / 4, 0); b.box(sx, sy, h, w / 2, d, 6, a, m, top=M_roof, us=12, vs=12); top = h
+        else:
+            b.box(x, y, 3.5, w, d, h - 3.5, a, m, top=M_roof, us=12, vs=12, u0=R.integers(4) / 4); top = h
+        if kind == "balcony":
+            for k in range(1, f):
+                bx, by = rot(x, y, a, 0, -d / 2 - 0.6); b.box(bx, by, 3 * k + 0.5, w - 2, 1.2, 1.0, a, balc, us=4, vs=1)
+        roof_clutter(b, x, y, a, w, d, top, m)
+        if rank <= 1: street_ad(b, x, y, a, w, d, h, 0.12, z_max=12)
+    street_lamps(p, blocks, every=26, max_rank=1)
+    street_trees(p, blocks, every=13, max_rank=1)
     # Odori park: grass strip, two rows of trees, fountains, lamps
     cx, cy = (s0[0] + s1[0]) / 2, (s0[1] + s1[1]) / 2
     p.box(cx, cy, 0, L - 10, 26, 0.15, ang, M_grass, top=M_grass, us=8, vs=8, tile_top=8)
@@ -606,79 +743,92 @@ def build_lil_sapporo():
             lx, ly = rot(fx, fy, ang, 6, side * 4); lamp(p, lx, ly, h=4)
     # TV tower (red/white lattice) at the west end of the park
     tx, ty = rot(s0[0], s0[1], ang, 14, 0)
-    rw = np.zeros((32, 8, 3)); rw[:] = (230, 230, 240); rw[:16] = mix(PINK, (220, 40, 60), 0.6)
+    rw = np.zeros((32, 8, 3)); rw[:] = (230, 230, 240); rw[:16] = (200, 50, 60)
     rw[:, ::4] = (40, 34, 50); rw[::4] = (40, 34, 50)
     M_tv = mat("LS_TVTower", to_image("tx_tvtower", u8(rw)))
     for i, (r1, r2, h) in enumerate([(7, 4.5, 30), (4.5, 3.0, 30), (3.0, 1.6, 25)]):
         b.cyl(tx, ty, sum([30, 30, 25][:i]), r1, h, M_tv, segs=4, r_top=r2, us=8, vs=10)
-    b.box(tx, ty, 55, 9, 9, 4, ang + 0.785, fac_mat("LS_TVDeck", (60, 56, 80), (30, 30, 50), [WARM, MINT], p_lit=0.9, floors=1, bays=2), top=M_roof, us=6, vs=4)
+    b.box(tx, ty, 55, 9, 9, 4, ang + 0.785, shops[0], top=M_roof, us=6, vs=4)
     b.cyl(tx, ty, 85, 0.5, 18, M_metal, segs=4, r_top=0.1)
     b.box(tx, ty, 103, 0.6, 0.6, 0.6, 0, M_neon["pink"])
     b.finish(c); p.finish(c)
 
 # =====================================================================================
-# BULLSHIT: ghetto, identical 9-floor grey panel slabs + power plant chimneys
+# BULLSHIT: ghetto, 9-floor grey panel slabs (same type, but each one weathered
+# differently: stains, glazed balconies, satellite dishes) + power plant chimneys
 # =====================================================================================
 def build_bullshit():
     name = "bullshit"; c = zone_coll(name); ground(name, c)
     b, p = MB("Buildings_" + name), MB("Props_" + name)
-    panel = fac_mat("BS_Panel", (128, 128, 138), (30, 30, 42), [WARM, mix(WARM, MINT, 0.3), (240, 240, 230)],
-                    p_lit=0.3, win=(4, 4, 12, 11), balcony=(104, 104, 116), band=(110, 110, 120), noise=24, emit=1.2)
+    greys = Picker(pool("BS_Panel", [((g, g, g + 6), (40, 42, 50), dict(band=(g - 18, g - 18, g - 12), noise=30))
+                                     for g in (112, 122, 132, 140, 104, 128)]))
+    glaze = [mat(f"BS_Glazing{i}", plain(f"tx_bsglaze{i}", col, 14, "v", step=4)) for i, col in
+             enumerate([(170, 170, 160), (150, 120, 100), (120, 140, 150), (180, 160, 120), (100, 100, 110)])]
     chim = np.zeros((32, 8, 3)); chim[:] = (120, 118, 128); chim[::8] = (90, 88, 100)
     M_chim = mat("BS_Chimney", to_image("tx_bs_chimney", u8(chim + (R.random((32, 8, 1)) - 0.5) * 20)))
     ch = [W(95, 300), W(150, 340)]
-    for (x, y, a) in lots(POLY[name], -36.6, 38, 13, 10, inset=4, excl=[(cx, cy, 14) for cx, cy in ch]):
-        b.box(x, y, 0, 36, 12, 9 * 2.8, a, panel, top=M_roof, us=12, vs=4 * 2.8, u0=R.integers(4) / 4)
-        for k in (-1, 1):
-            ex, ey = rot(x, y, a, k * 9, 0); b.box(ex, ey, 25.2, 3, 4, 2.2, a, panel, top=M_roof)
-        dx, dy = rot(x, y, a, R.uniform(-12, 12), -6.6)
-        b.box(dx, dy, 0, 2, 1.2, 2.6, a, M_neon["warm"])   # lit entrance
-        decorate(b, x, y, a, 36, 12, 25.2, screens=0, blade=0.0, roof=0.12)
+    blocks, slots = lay_out(name, dict(block=9000, widths=[16, 12, 10], jitter=0.4, width=(24, 60), depth=(11, 13),
+                                       gap=(8, 18), setback=6), Excl([(cx, cy, 14) for cx, cy in ch]))
+    for (x, y, a, w, d, rank) in slots:
+        H = 9 * 2.8; m = greys()
+        b.box(x, y, 0, w, d, H, a, m, top=M_roof, us=12, vs=4 * 2.8, u0=R.integers(4) / 4)
+        for k in range(max(1, int(w // 12))):   # stair/elevator heads, one per section
+            ex, ey = rot(x, y, a, -w / 2 + 6 + k * 12, 0); b.box(ex, ey, H, 3, 4, 2.2, a, m, top=M_roof)
+            dx, dy = rot(x, y, a, -w / 2 + 6 + k * 12, -d / 2 - 0.4); b.box(dx, dy, 0, 2, 0.8, 2.6, a, M_neon["warm"])
+        for _ in range(int(R.integers(3, 12))):   # residents glazed their balconies, each differently
+            gx, gy = rot(x, y, a, R.uniform(-w / 2 + 2, w / 2 - 2), -d / 2 - 0.5)
+            b.box(gx, gy, 2.8 * int(R.integers(1, 9)) + 0.3, R.uniform(2.5, 5.5), 1.0, 2.2, a, glaze[R.integers(len(glaze))], us=2, vs=2)
+        for _ in range(int(R.integers(0, 5))):
+            sx, sy = rot(x, y, a, R.uniform(-w / 2 + 1, w / 2 - 1), -d / 2 - 0.3)
+            b.cyl(sx, sy, 2.8 * int(R.integers(2, 9)) + 1.4, 0.45, 0.15, M_metal, segs=6)
+        if rank <= 1: street_ad(b, x, y, a, w, d, H, 0.05, z_max=10)
+    street_lamps(p, blocks, every=34, max_rank=1)
     for (x, y) in ch:
         b.cyl(x, y, 0, 5.5, 85, M_chim, segs=8, r_top=3.4, us=8, vs=20)
         b.box(x, y, 85, 0.6, 0.6, 0.6, 0, M_neon["pink"])
     b.finish(c); p.finish(c)
 
 # =====================================================================================
-# STRANGE: nobody lives here, ruined block + broken playground
+# STRANGE: nobody lives here, ruined blocks + broken playground
 # =====================================================================================
 def build_strange():
     name = "strange"; c = zone_coll(name); ground(name, c, M_grass)
     b, p = MB("Buildings_" + name), MB("Props_" + name)
-    ruin = fac_mat("ST_Ruin", (104, 98, 104), (18, 16, 24), [(60, 56, 70)], p_lit=0.0, win=(3, 3, 13, 12), balcony=(84, 80, 88), noise=40)
+    ruins = Picker(pool("ST_Ruin", [((104, 98, 104), (18, 16, 24), dict(noise=40)), ((120, 104, 92), (18, 16, 24), dict(noise=44)),
+                                    ((92, 96, 100), (18, 16, 24), dict(noise=40))]))
     rubble = mat("ST_Rubble", plain("tx_rubble", (110, 104, 108), 50))
     asph = mat("ST_CrackedAsphalt", plain("tx_cracked", ASPHALT, 30, "hv", step=11, line_c=GRASS))
-    rust = mat("ST_RustRed", plain("tx_rustred", mix(PINK, (200, 40, 40), 0.7), 50, speck=((90, 80, 90), 0.15)))
+    rust = mat("ST_RustRed", plain("tx_rustred", (190, 52, 48), 50, speck=((90, 80, 90), 0.15)))
     glass = mat("ST_Glass", color=MINT, emit_color=MINT, emit=0.4, rough=0.1)
     P = POLY[name]
     pg = W(420, 70)
-    for (x, y, a) in lots(P, 0, 42, 14, 16, inset=4, excl=[(pg[0], pg[1], 24)]):
-        for k in range(14):   # broken slab: bays of random height
-            bx, by = rot(x, y, a, -19.5 + k * 3, 0)
-            fl = int(R.choice([0, 2, 3, 4, 5, 5, 5])) if 0 < k < 13 else 5
+    blocks, slots = lay_out(name, dict(block=7000, widths=[10, 8], jitter=0.5, width=(18, 42), depth=(11, 14),
+                                       gap=(12, 30), setback=4), Excl([(pg[0], pg[1], 26)]))
+    for (x, y, a, w, d, rank) in slots:
+        m = ruins(); nb = int(w // 3)
+        for k in range(nb):   # broken slab: bays of random height
+            bx, by = rot(x, y, a, -w / 2 + 1.5 + k * 3, 0)
+            fl = int(R.choice([0, 2, 3, 4, 5, 5, 5])) if 0 < k < nb - 1 else 5
             if fl:
-                b.box(bx, by, 0, 3.0, 12, fl * 3, a, ruin, top=rubble, us=12, vs=12, u0=k / 4)
-        for _ in range(12):
-            rx, ry = rot(x, y, a, R.uniform(-22, 22), R.uniform(-14, 14))
+                b.box(bx, by, 0, 3.0, d, fl * 3, a, m, top=rubble, us=12, vs=12, u0=k / 4)
+        for _ in range(10):
+            rx, ry = rot(x, y, a, R.uniform(-w / 2 - 4, w / 2 + 4), R.uniform(-d - 2, d + 2))
             s = R.uniform(0.5, 2.2); p.box(rx, ry, 0, s, s * 0.8, s * 0.5, R.uniform(0, 3), rubble)
     x, y = pg
     p.cyl(x, y, 0, 26, 0.08, asph, segs=12, us=8, vs=8)
-    # red climbing frame (starnge.jpg)
-    for i in range(4):
+    for i in range(4):   # red climbing frame (starnge.jpg)
         x0 = x - 6 + i * 2
         p.tube((x0, y - 2, 0), (x0, y - 2, 2.4), 0.12, rust); p.tube((x0, y - 2, 2.4), (x0, y + 1, 2.4), 0.12, rust)
         p.tube((x0, y + 1, 2.4), (x0, y + 1, 0.4 if i == 2 else 0), 0.12, rust)
     p.tube((x - 6, y - 2, 1.2), (x, y - 2, 1.2), 0.08, rust); p.tube((x - 6, y + 1, 1.6), (x - 2, y + 1, 1.0), 0.08, rust)
-    # play tower with roof + slide (strange_2.jpg)
-    tx, ty = x + 6, y + 5
+    tx, ty = x + 6, y + 5   # play tower with roof + slide (strange_2.jpg)
     for dx in (-1.5, 1.5):
         for dy in (-1.5, 1.5):
             p.box(tx + dx, ty + dy, 0, 0.25, 0.25, 4.0, 0, rust)
     p.box(tx, ty, 1.8, 3.4, 3.4, 0.2, 0, M_metal)
-    p.box(tx, ty, 4.0, 4.4, 4.4, 1.4, 0, mat("ST_RoofTeal", color=mix(MINT, DEEP, 0.5)), inset=2.1)
+    p.box(tx, ty, 4.0, 4.4, 4.4, 1.4, 0, mat("ST_RoofTeal", color=(70, 110, 110)), inset=2.1)
     p.face([(tx + 1.7, ty - 0.6, 1.9), (tx + 1.7, ty + 0.6, 1.9), (tx + 6.5, ty + 0.6, 0.2), (tx + 6.5, ty - 0.6, 0.2)],
            [(0, 0), (1, 0), (1, 1), (0, 1)], M_metal)
-    # broken swing: one chain left, seat on the ground
     p.tube((x - 4, y + 8, 0), (x - 4, y + 8, 3.2), 0.1, rust); p.tube((x + 1, y + 8, 0), (x + 1, y + 8, 3.2), 0.1, rust)
     p.tube((x - 4, y + 8, 3.2), (x + 1, y + 8, 3.2), 0.1, rust); p.tube((x - 2, y + 8, 3.2), (x - 2.2, y + 8.3, 0.6), 0.03, M_metal)
     p.box(x - 2.2, y + 8.6, 0.05, 1.2, 0.5, 0.1, 0.4, M_metal)
@@ -692,7 +842,321 @@ def build_strange():
     b.finish(c); p.finish(c)
 
 # =====================================================================================
-# NATURE: forest bands rising into a mountain (bottom-left), deck on the peak
+# NEW OTSO: the battleground where every subculture meets. Low, gritty and
+# improvised around the arena: warehouses, graffiti, unfinished concrete frames,
+# container stacks, cranes. No skyscrapers, so it reads differently from the
+# towers of Kitaygorod and Furry type shi.
+# =====================================================================================
+def graffiti_mat(name, base):
+    a = np.zeros((64, 64, 3)); a[:] = base; a += (R.random((64, 64, 1)) - 0.5) * 30
+    a[::16] -= 20
+    for _ in range(14):   # tags and throw-ups on the lower half
+        col = np.array(AD_COLS[R.integers(len(AD_COLS))], float) * 0.85
+        cx, cy, rx, ry = R.integers(4, 60), R.integers(34, 62), R.integers(3, 9), R.integers(2, 5)
+        yy, xx = np.mgrid[0:64, 0:64]
+        a[((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 < 1] = col
+        a[(abs(yy - cy) < 1) & (abs(xx - cx) < rx + 3)] = (20, 20, 24)
+    return mat(name, to_image(name, u8(a)))
+
+def build_new_otso():
+    name = "new_otso"; c = zone_coll(name); ground(name, c, M_paving)
+    b, p = MB("Buildings_" + name), MB("Props_" + name)
+    ax, ay = W(1140, 300)
+    walls = Picker([graffiti_mat("NO_Graffiti0", (120, 116, 110)), graffiti_mat("NO_Graffiti1", (140, 96, 80)),
+                    graffiti_mat("NO_Graffiti2", (96, 104, 110)), mat("NO_Corrugated", plain("tx_nocorr", (100, 110, 116), 14, "v", step=2)),
+                    mat("NO_RustSheet", plain("tx_norust", (132, 84, 60), 30, "v", step=3)),
+                    fac_mat("NO_Concrete", (130, 128, 122), (50, 50, 56), noise=36)])
+    concrete = mat("NO_RawConcrete", plain("tx_noraw", (140, 138, 132), 30))
+    dome = mat("NO_Dome", plain("tx_nodome", (40, 42, 54), 12, "hv", step=6, line_c=(120, 60, 100)), rough=0.3, metal=0.3)
+    cont = [mat(f"NO_Container{i}", plain(f"tx_nocont{i}", col, 16, "v", step=2)) for i, col in
+            enumerate([(170, 60, 50), (50, 90, 140), (60, 120, 80), (190, 140, 50), (120, 120, 126)])]
+    crane_m = mat("NO_CraneYellow", plain("tx_nocrane", (220, 170, 40), 10, "hv", step=4, line_c=(60, 50, 20)))
+    blocks, slots = lay_out(name, dict(block=6000, widths=[16, 11, 8], jitter=0.45, width=(14, 36), depth=(12, 28),
+                                       gap=(3, 12), setback=2), Excl([(ax, ay, 95)]))
+    sidewalks(p, blocks, mat("NO_Asphalt", plain("tx_noasph", (52, 52, 56), 24, speck=((90, 90, 90), 0.05))))
+    for (x, y, a, w, d, rank) in slots:
+        kind = R.choice(["warehouse", "warehouse", "frame", "block", "containers"])
+        if kind == "warehouse":
+            h = R.uniform(6, 11); b.box(x, y, 0, w, d, h, a, walls(), top=False, us=8, vs=8)
+            gable(b, x, y, a, w, d, h, R.uniform(1.5, 3), M_metal)
+            dx, dy = rot(x, y, a, R.uniform(-w / 4, w / 4), -d / 2 - 0.1)
+            b.box(dx, dy, 0, 5, 0.3, 4.5, a, cont[4], us=2, vs=2)   # roller door
+            top = h
+        elif kind == "frame":   # unfinished concrete skeleton
+            fl = int(R.integers(3, 9)); nx_, ny_ = max(2, int(w // 6)), max(2, int(d // 6))
+            for i in range(nx_):
+                for j in range(ny_):
+                    cx_, cy_ = rot(x, y, a, -w / 2 + 0.3 + i * (w - 0.6) / (nx_ - 1), -d / 2 + 0.3 + j * (d - 0.6) / (ny_ - 1))
+                    b.box(cx_, cy_, 0, 0.5, 0.5, fl * 3.2, a, concrete, us=2, vs=4)
+            for k in range(1, fl + 1):
+                b.box(x, y, k * 3.2 - 0.3, w, d, 0.3, a, concrete, top=concrete, us=4, vs=1)
+            b.box(x, y, 0, w, d, 3.2, a, walls(), top=False, us=8, vs=8)   # graffiti hoarding
+            top = 0
+        elif kind == "block":
+            h = R.uniform(9, 20); b.box(x, y, 0, w, d, h, a, walls(), top=M_roof, us=12, vs=12); top = h
+            roof_clutter(b, x, y, a, w, d, h, concrete)
+        else:
+            for k in range(int(R.integers(4, 10))):
+                cx_, cy_ = rot(x, y, a, R.uniform(-w / 2 + 3, w / 2 - 3), R.uniform(-d / 2 + 1.5, d / 2 - 1.5))
+                b.box(cx_, cy_, 2.6 * int(R.integers(0, 3)), 6.1, 2.4, 2.6, a + R.choice([0, math.pi / 2]), cont[R.integers(len(cont))], us=2, vs=2.6)
+            top = 0
+        if rank <= 1 and top > 6: street_ad(b, x, y, a, w, d, top + 6, 0.35, z_max=14)
+    street_lamps(p, blocks, every=30, max_rank=1)
+    for (cxp, cyp) in [W(860, 70), W(1400, 560)]:   # tower cranes over the building sites
+        H = 55; b.box(cxp, cyp, 0, 2, 2, H, 0, crane_m, us=2, vs=2)
+        b.box(cxp + 14, cyp, H, 40, 1.6, 1.6, 0, crane_m, us=2, vs=2); b.box(cxp - 9, cyp, H - 2, 6, 3, 3, 0, concrete)
+        b.box(cxp + 1.5, cyp, H + 1.6, 3, 3, 2.5, 0, M_neon["warm"])
+        p.tube((cxp + 24, cyp, H), (cxp + 24, cyp, H - 22), 0.05, M_metal)
+    # arena: moat ring, dome, glowing band, four causeways, banners for the communities
+    p.cyl(ax, ay, 0, 92, 0.1, M_paving, segs=32, us=8, vs=8)
+    p.cyl(ax, ay, 0, 80, 0.2, M_water, segs=32, us=10, vs=10)
+    p.cyl(ax, ay, 0, 66, 1.2, M_stone, segs=32, us=8, vs=8, top_m=M_paving)
+    b.cyl(ax, ay, 1.2, 55, 6, dome, segs=24, us=8, vs=6)
+    b.cyl(ax, ay, 7.2, 55.5, 1.0, M_neon["pink"], segs=24, cap=False)
+    b.sphere(ax, ay, 8.2, 55, dome, segs=24, rings=6, hemi=True, scale=(1, 1, 0.62))
+    b.cyl(ax, ay, 42, 6, 2, M_neon["mint"], segs=12)
+    hologram(p, ax, ay, 46, 42, "idol", a=0.3)      # giant idol projected above the arena
+    for i in range(4):
+        a = math.pi / 4 + i * math.pi / 2
+        bx, by = ax + 73 * math.cos(a), ay + 73 * math.sin(a)
+        p.box(bx, by, 0, 18, 10, 1.3, a, M_stone, top=M_paving, us=4, vs=2)
+        gx, gy = ax + 55.5 * math.cos(a), ay + 55.5 * math.sin(a)
+        b.box(gx, gy, 1.2, 3, 10, 6, a, M_neon["warm"])   # glowing gate
+        sx, sy = ax + 63 * math.cos(a + 0.4), ay + 63 * math.sin(a + 0.4)   # big screens facing the plaza
+        panel(b, sx, sy, 2.0, a + 0.4 + math.pi / 2, 14, 7, pick("wide"), depth=0.6)
+    for i in range(16):   # banner poles: one colour per community
+        a = 2 * math.pi * i / 16; bx, by = ax + 88 * math.cos(a), ay + 88 * math.sin(a)
+        p.box(bx, by, 0, 0.3, 0.3, 12, 0, M_metal)
+        p.box(bx, by, 7, 0.1, 2.2, 5, a, M_neon[["pink", "mint", "lav", "warm"][i % 4]])
+    b.finish(c); p.finish(c)
+
+# =====================================================================================
+# WHAT IN THE HELL IS THIS: gated luxury, villas behind walls, two dark towers
+# =====================================================================================
+def build_what_hell():
+    name = "what_in_the_hell_is_this"; c = zone_coll(name); ground(name, c)
+    b, p = MB("Buildings_" + name), MB("Props_" + name)
+    P = POLY[name]
+    GOLD = (226, 180, 110)
+    villas = Picker(pool("WH_Villa", [((226, 222, 214), (30, 34, 44)), ((60, 58, 62), (24, 26, 34)), ((196, 180, 160), (30, 30, 40)),
+                                      ((240, 240, 240), (40, 44, 56))]))
+    glass = fac_mat("WH_TowerGlass", (30, 30, 38), (20, 22, 30), band=(110, 90, 60), noise=6)
+    wallm = mat("WH_Wall", plain("tx_whwall", (52, 50, 56), 10, "h", step=8, line_c=(120, 100, 70)))
+    pool_m = mat("WH_Pool", color=MINT, emit_color=MINT, emit=1.2, rough=0.1)
+    gold = mat("WH_Gold", color=GOLD, emit_color=GOLD, emit=0.5, rough=0.3, metal=0.8)
+    timber = mat("WH_Timber", plain("tx_whtimber", (120, 84, 56), 12, "v", step=3))
+    blocks, slots = lay_out(name, dict(block=7000, widths=[14, 10], jitter=0.35, width=(20, 30), depth=(18, 26),
+                                       gap=(10, 18), setback=6), Excl())
+    sidewalks(p, blocks, M_grass)
+    big = sorted(range(len(slots)), key=lambda i: -slots[i][3] * slots[i][4])[:2]
+    for i, (x, y, a, w, d, rank) in enumerate(slots):
+        if i in big:
+            h = R.uniform(110, 140)
+            b.box(x, y, 0, w * 0.8, d * 0.8, h, a, glass, top=M_roof, us=12, vs=12)
+            b.box(x, y, h, w * 0.6, d * 0.6, 14, a, glass, top=gold, inset=5, us=12, vs=12)
+            b.cyl(x, y, h + 14, 0.4, 16, gold, segs=4, r_top=0.05)
+            continue
+        m = villas(); h1 = R.uniform(3.6, 4.4)
+        b.box(x, y, 0, w * 0.7, d * 0.6, h1, a, m, top=M_roof, us=12, vs=12)
+        ux, uy = rot(x, y, a, R.uniform(-3, 3), R.uniform(-2, 2))
+        b.box(ux, uy, h1, w * R.uniform(0.5, 0.8), d * 0.55, 3.4, a + R.uniform(-0.15, 0.15), m, top=M_roof, us=12, vs=12)
+        b.box(ux, uy, h1 + 3.4, w * 0.85, d * 0.65, 0.3, a, [gold, timber][R.integers(2)])
+        px_, py_ = rot(x, y, a, R.uniform(-4, 4), d * 0.38); p.box(px_, py_, 0, w * 0.45, 4, 0.12, a, pool_m)
+        for (du, dv, ww, dd) in [(0, d / 2 + 2, w + 4, 0.5), (-w / 2 - 2, 0, 0.5, d + 4), (w / 2 + 2, 0, 0.5, d + 4)]:
+            wx, wy = rot(x, y, a, du, dv); p.box(wx, wy, 0, ww, dd, 2.4, a, wallm, us=8, vs=8)
+        for s in (-1, 1):
+            wx, wy = rot(x, y, a, s * (w / 4 + 2), -d / 2 - 2); p.box(wx, wy, 0, w / 2 - 2, 0.5, 2.4, a, wallm, us=8, vs=8)
+    street_lamps(p, blocks, every=22, max_rank=3)
+    gate = W(1507, 160)   # district wall with one gate facing new otso
+    for i in range(len(P)):
+        a0, a1 = P[i], P[(i + 1) % len(P)]
+        L_ = math.dist(a0, a1); ang = math.atan2(a1[1] - a0[1], a1[0] - a0[0])
+        segs = max(1, int(L_ / 12))
+        for k in range(segs):
+            t = (k + 0.5) / segs; x, y = a0[0] + (a1[0] - a0[0]) * t, a0[1] + (a1[1] - a0[1]) * t
+            if math.hypot(x - gate[0], y - gate[1]) < 9: continue
+            p.box(x, y, 0, L_ / segs, 0.8, 5, ang, wallm, top=gold, us=8, vs=8)
+    for s in (-1, 1):
+        p.box(gate[0], gate[1] + s * 8, 0, 2, 2, 7, 0, wallm, top=gold)
+        p.box(gate[0], gate[1] + s * 8, 7, 1.2, 1.2, 0.8, 0, M_neon["warm"])
+    b.finish(c); p.finish(c)
+
+# =====================================================================================
+# KITAYGOROD: alt chinatown. Expensive tech towers on narrow plots, pagoda caps,
+# red/gold accents, a paifang gate, lantern-strung lanes, screens on the main street
+# =====================================================================================
+def build_kitaygorod():
+    name = "kitaygorod"; c = zone_coll(name); ground(name, c)
+    b, p = MB("Buildings_" + name), MB("Props_" + name)
+    towers = Picker(pool("KG_Tower", [((30, 32, 40), (20, 22, 30), dict(band=(150, 40, 40))), ((60, 62, 70), (30, 40, 50)),
+                                      ((140, 40, 40), (40, 30, 30), dict(band=(200, 160, 80))), ((30, 50, 60), (20, 40, 50)),
+                                      ((90, 86, 80), (30, 30, 36), dict(band=(170, 60, 50))), ((44, 40, 40), (24, 26, 30), dict(band=(200, 160, 80)))]))
+    shops = shop_pool("KG", [(255, 80, 80), (255, 200, 60), (90, 220, 255), (255, 120, 200)], n=4)
+    red = mat("KG_Lacquer", plain("tx_kgred", (170, 36, 36), 16, "v", step=8, line_c=(120, 20, 20)))
+    tile = mat("KG_GreenTile", plain("tx_kgtile", (50, 110, 90), 14, "h", step=3, line_c=(30, 70, 60)))
+    gold = mat("KG_Gold", color=(220, 170, 80), emit_color=(220, 170, 80), emit=0.6, metal=0.8, rough=0.3)
+    lantern = mat("KG_Lantern", color=(255, 70, 50), emit_color=(255, 70, 50), emit=2.5)
+    led = mat("KG_LED", color=(90, 220, 255), emit_color=(90, 220, 255), emit=2.5)
+    blocks, slots = lay_out(name, dict(block=2200, widths=[12, 7, 5, 4], jitter=0.5, width=(9, 17), depth=(10, 16),
+                                       gap=(0, 1.5), setback=0.5), Excl())
+    sidewalks(p, blocks, M_paving)
+    for (x, y, a, w, d, rank) in slots:
+        pod = 5.0 + 3.5 * int(R.integers(0, 2)); h = R.uniform(20, 95) if R.random() < 0.7 else R.uniform(10, 18)
+        b.box(x, y, 0, w, d, pod, a, shops[R.integers(len(shops))], top=M_roof, us=12, vs=5)
+        sb = R.uniform(0, 2.5); tx, ty = rot(x, y, a, 0, sb / 2)
+        tw, td = w - sb, d - sb; m = towers()
+        b.box(tx, ty, pod, tw, td, h, a, m, top=M_roof, us=12, vs=12, u0=R.integers(4) / 4)
+        top = pod + h; cap = R.random()
+        if cap < 0.25:   # pagoda tiers
+            r0 = max(tw, td) * 0.75
+            for k in range(int(R.integers(2, 4))):
+                b.cyl(tx, ty, top, r0 * (1 - 0.22 * k), 2.2, tile, segs=4, r_top=r0 * (1 - 0.22 * k) * 0.55, phase=a + math.pi / 4)
+                b.box(tx, ty, top + 2.2, tw * (0.7 - 0.15 * k), td * (0.7 - 0.15 * k), 2.6, a, red, top=M_roof, us=4, vs=4)
+                top += 4.8
+            b.cyl(tx, ty, top, 0.3, 4, gold, segs=4, r_top=0.05)
+        elif cap < 0.55:   # tech crown: LED band + mast
+            b.box(tx, ty, top - 1.2, tw + 0.2, td + 0.2, 0.5, a, led, top=False)
+            b.cyl(tx, ty, top, 0.3, R.uniform(6, 16), M_metal, segs=4, r_top=0.05)
+        else:
+            roof_clutter(b, tx, ty, a, tw, td, top, M_metal)
+        if rank <= 1: street_ad(b, x, y, a, w, d, pod + h, 0.55, z_max=24)
+    # lantern strings across the narrow lanes (only lanes, not every street)
+    for blk in blocks:
+        for i in range(len(blk)):
+            (A, rank), (B, _) = blk[i], blk[(i + 1) % len(blk)]
+            if rank < 3 or math.dist(A, B) < 12 or R.random() < 0.5: continue
+            L = math.dist(A, B); ux, uy = (B[0] - A[0]) / L, (B[1] - A[1]) / L
+            for t in np.arange(4, L - 3, 2.5):
+                p.sphere(A[0] + ux * t - uy * 2.2, A[1] + uy * t + ux * 2.2, 6.0 + 0.4 * math.sin(t), 0.35, lantern, segs=6, rings=3)
+    street_lamps(p, blocks, every=22, max_rank=1)
+    # holograms over three main-street corners
+    corners = [q for blk in blocks for (q, r_) in blk if r_ <= 1]
+    for k in R.choice(len(corners), min(3, len(corners)), replace=False):
+        hx, hy = corners[k]
+        hologram(p, hx, hy, 18, R.uniform(10, 15), ["idol", "fox", "koi"][int(k) % 3], a=R.uniform(0, 3))
+    # paifang gate on the west entrance, facing the trade center
+    gx, gy = W(1512, 470); ga = math.pi / 2
+    for s in (-1, 0, 1):
+        cx_, cy_ = rot(gx, gy, ga, s * 5, 0); b.box(cx_, cy_, 0, 0.9, 0.9, 7 if s else 9, ga, red, us=2, vs=4)
+    b.box(gx, gy, 7, 13, 1.2, 0.9, ga, red, us=4, vs=1)
+    b.box(gx, gy, 9, 15, 3.0, 1.6, ga, tile, inset=0.9, us=4, vs=2)
+    b.box(gx, gy, 7.6, 3, 0.4, 1.2, ga, gold)
+    b.finish(c); p.finish(c)
+
+# =====================================================================================
+# FURRY TYPE SHI: bright, moderately expensive. Rounded pastel towers with green
+# terraces spread out along tree-lined boulevards, convention park with the bean
+# =====================================================================================
+def build_furry():
+    name = "furry_type_shi"; c = zone_coll(name); ground(name, c, M_paving)
+    b, p = MB("Buildings_" + name), MB("Props_" + name)
+    facs = Picker(pool("FU_Facade", [((246, 214, 200), (90, 110, 130), dict(band=(255, 240, 230))), ((250, 240, 220), (80, 110, 140)),
+                                     ((200, 226, 240), (70, 100, 130), dict(band=(240, 250, 255))), ((206, 236, 220), (70, 110, 110)),
+                                     ((226, 210, 240), (90, 90, 130), dict(band=(245, 240, 255))), ((255, 226, 230), (100, 100, 130)),
+                                     ((240, 240, 236), (80, 120, 150))]))
+    shops = shop_pool("FU", [(255, 240, 220), (220, 255, 240), (255, 220, 240)])
+    pk = W(1720, 920)
+    blocks, slots = lay_out(name, dict(block=6000, widths=[18, 13, 10], jitter=0.25, width=(18, 30), depth=(16, 26),
+                                       gap=(6, 12), setback=3), Excl([(pk[0], pk[1], 52)]))
+    sidewalks(p, blocks, M_paving)
+    for (x, y, a, w, d, rank) in slots:
+        m = facs(); h = R.uniform(28, 72); kind = R.choice(["round", "capsule", "terraced", "terraced"])
+        if kind == "round":
+            r = min(w, d) / 2; b.cyl(x, y, 0, r, h, m, segs=14, us=12, vs=12, top_m=M_grass)
+            b.cyl(x, y, h, r + 0.4, 0.5, M_neon["lav"], segs=14, cap=False)
+        elif kind == "capsule":
+            r = d / 2; b.box(x, y, 0, w - d, d, h, a, m, top=M_grass, us=12, vs=12)
+            for s in (-1, 1):
+                ex, ey = rot(x, y, a, s * (w - d) / 2, 0); b.cyl(ex, ey, 0, r, h, m, segs=10, us=12, vs=12, top_m=M_grass)
+        else:   # stepped terraces with roof gardens
+            z, ww, dd = 0.0, w, d
+            for k in range(int(R.integers(2, 4))):
+                hh = h * R.uniform(0.3, 0.5) if k == 0 else R.uniform(8, 20)
+                b.box(x, y, z, ww, dd, hh, a, m, top=M_grass, us=12, vs=12)
+                for _ in range(2):
+                    tx_, ty_ = rot(x, y, a, R.uniform(-ww / 2 + 1.5, ww / 2 - 1.5), -dd / 2 + 1.2)
+                    tree_round(p, tx_, ty_, z + hh, 0.6)
+                z += hh; ww *= 0.72; dd *= 0.72
+            h = z
+        if kind != "round":   # glazed shop front at street level
+            fx, fy = rot(x, y, a, 0, -d / 2 - 0.15); b.box(fx, fy, 0, w - d if kind == "capsule" else w, 0.3, 4, a, shops[R.integers(len(shops))], us=12, vs=4)
+        if rank <= 1: street_ad(b, x, y, a, w, d, h, 0.15, z_max=14)
+    street_trees(p, blocks, every=10, max_rank=2)
+    street_lamps(p, blocks, every=24, max_rank=1)
+    x, y = pk   # convention park: lawn, path ring, the bean, stage, tents (furry_type_shi.jpg)
+    p.cyl(x, y, 0, 50, 0.15, M_grass, segs=24, us=8, vs=8)
+    p.cyl(x, y, 0.15, 30, 0.05, M_paving, segs=24, us=8, vs=8)
+    chrome = mat("FU_Chrome", color=(200, 200, 210), rough=0.05, metal=1.0)
+    p.sphere(x, y, 3.0, 7.0, chrome, segs=16, rings=6, scale=(1.5, 1.0, 0.65))
+    hologram(p, x - 22, y + 18, 3, 22, "fox", a=0.8)   # convention mascot hologram
+    sx, sy = x + 20, y - 22
+    p.box(sx, sy, 0, 16, 9, 1.4, 0.6, M_paving)
+    bx, by = rot(sx, sy, 0.6, 0, 4.2); panel(p, bx, by, 1.4, 0.6 + math.pi, 16, 7, pick("wide"), depth=0.3)
+    tents = [mat("FU_TentPink", plain("tx_tentp", (240, 150, 190), 10, "v", step=4, line_c=(255, 240, 245))),
+             mat("FU_TentMint", plain("tx_tentm", (150, 220, 210), 10, "v", step=4, line_c=(240, 255, 250)))]
+    for i in range(7):
+        a = 2.4 + i * 0.42; tx, ty = x + 40 * math.cos(a), y + 40 * math.sin(a)
+        p.cyl(tx, ty, 0, 3.2, 2.4, tents[i % 2], segs=6, us=4, vs=2)
+        p.cyl(tx, ty, 2.4, 3.6, 2.4, tents[i % 2], segs=6, r_top=0, us=4, vs=2)
+    for i in range(22):
+        a = R.uniform(0, 2 * math.pi); r = R.uniform(33, 48)
+        tree_round(p, x + r * math.cos(a), y + r * math.sin(a), 0.15, R.uniform(0.9, 1.3))
+    for i in range(12):
+        a = 2 * math.pi * i / 12; lamp(p, x + 31 * math.cos(a), y + 31 * math.sin(a), M_neon[["pink", "mint", "lav"][i % 3]], h=4)
+    b.finish(c); p.finish(c)
+
+# =====================================================================================
+# RABOTYAGI: factory area, halls with sawtooth roofs, tanks, stacks, pipe racks
+# =====================================================================================
+def build_rabotyagi():
+    name = "rabotyagi"; c = zone_coll(name); ground(name, c)
+    b, p = MB("Buildings_" + name), MB("Props_" + name)
+    halls = Picker(pool("RB_Hall", [((96, 92, 104), (40, 42, 50), dict(band=(76, 72, 86))), ((140, 90, 70), (40, 36, 40)),
+                                    ((120, 124, 120), (44, 50, 56)), ((150, 140, 120), (50, 50, 54), dict(band=(110, 100, 90)))]))
+    corr = mat("RB_Corrugated", plain("tx_corr", (110, 108, 120), 14, "v", step=2))
+    tank = mat("RB_Tank", plain("tx_tank", (170, 168, 180), 14, "h", step=8))
+    st = np.zeros((32, 8, 3)); st[:] = (232, 232, 238); st[0:4] = st[8:12] = (200, 50, 60)
+    stack = mat("RB_Stack", to_image("tx_rb_stack", u8(st)))
+    SOD = (255, 176, 90); sod = mat("RB_Sodium", color=SOD, emit_color=SOD, emit=3.0)
+    blocks, slots = lay_out(name, dict(block=10000, widths=[16, 12, 10], jitter=0.3, width=(26, 48), depth=(18, 34),
+                                       gap=(6, 14), setback=4), Excl())
+    for (x, y, a, w, d, rank) in slots:
+        kind = R.choice(["hall", "hall", "tanks", "stack"])
+        if kind == "hall":
+            hh = R.uniform(8, 14); b.box(x, y, 0, w, d, hh, a, halls(), top=False, us=12, vs=hh)
+            n = max(2, int(w // 8)); sw = w / n
+            for k in range(n):   # sawtooth roof with lit clerestory
+                ux, uy = rot(x, y, a, -w / 2 + sw / 2 + k * sw, 0)
+                b.box(ux, uy, hh, sw, d, 3.5, a, corr, us=4, vs=4, top=M_roof)
+                b.face([(*rot(ux, uy, a, sw / 2, -d / 2), hh), (*rot(ux, uy, a, sw / 2, d / 2), hh),
+                        (*rot(ux, uy, a, sw / 2, d / 2), hh + 3.5), (*rot(ux, uy, a, sw / 2, -d / 2), hh + 3.5)],
+                       [(0, 0), (1, 0), (1, 1), (0, 1)], M_neon["warm"])
+        elif kind == "tanks":
+            for du in (-w / 4, w / 4):
+                for dv in (-d / 4, d / 4):
+                    if R.random() < 0.8:
+                        tx, ty = rot(x, y, a, du, dv); r = min(w, d) / 4 * R.uniform(0.7, 0.95)
+                        b.cyl(tx, ty, 0, r, R.uniform(8, 16), tank, segs=10, us=8, vs=8)
+            p.tube((*rot(x, y, a, -w / 2, -d / 2), 5), (*rot(x, y, a, w / 2, -d / 2), 5), 0.6, M_metal)
+        else:
+            b.box(x, y, 0, w * 0.6, d * 0.6, 18, a, halls(), top=M_roof, us=12, vs=18)
+            for k in (-1, 1):
+                sx, sy = rot(x, y, a, k * w / 4, d / 3)
+                b.cyl(sx, sy, 0, 2.6, R.uniform(45, 70), stack, segs=8, r_top=1.8, us=6, vs=18)
+            for i in range(6):   # refinery lights (rabotyagi.jpg)
+                lx, ly = rot(x, y, a, R.uniform(-w / 3, w / 3), R.uniform(-d / 3, d / 3))
+                p.box(lx, ly, 18 + R.uniform(0, 8), 0.4, 0.4, 0.4, 0, sod)
+        r0 = rot(x, y, a, -w / 2, -d / 2 - 2); r1 = rot(x, y, a, w / 2, -d / 2 - 2)   # pipe rack along the street
+        for t in (0.0, 0.5, 1.0):
+            px_, py_ = r0[0] + (r1[0] - r0[0]) * t, r0[1] + (r1[1] - r0[1]) * t
+            p.box(px_, py_, 0, 0.4, 0.4, 6, a, M_metal, us=1, vs=1)
+        p.tube((*r0, 6), (*r1, 6), 0.5, M_metal); p.tube((*rot(*r0, a, 0, 0.9), 6), (*rot(*r1, a, 0, 0.9), 6), 0.35, tank)
+    street_lamps(p, blocks, every=30, max_rank=2)
+    b.finish(c); p.finish(c)
+
+# =====================================================================================
+# NATURE: forest floor rising into a mountain (bottom-left), deck on the peak.
+# No trees for now (pear 2026-12-19).
 # =====================================================================================
 def build_nature():
     name = "nature"; c = zone_coll(name)
@@ -731,14 +1195,6 @@ def build_nature():
             g.face(q, [(v[0] / 8, v[1] / 8) for v in q], m)
             if hz > best[0] and dedge((cx, cy), P) > 30: best = (hz, (cx, cy))
     g.finish(c)
-    # trees: light forest band sparse, dense band thick, mountain thinning out
-    for _ in range(4200):
-        x, y = R.uniform(min(xs), max(xs)), R.uniform(min(ys), max(ys))
-        if not pip((x, y), P) or dedge((x, y), P) < 3: continue
-        s = sd((x, y), A0); h = height(x, y)
-        keep = 0.35 if s < 0 else 0.9 if s < S1 else max(0.0, 0.8 - h / 120)
-        if R.random() > keep or river_d((x, y)) < 10: continue
-        tree_pine(p, x, y, h - 0.3, R.uniform(0.8, 1.6))
     # observation deck + light sculpture on the peak (jp_building_top.jpg)
     hz, (x, y) = best
     deck = mat("NA_Deck", plain("tx_deck", (60, 56, 72), 14, "hv", step=8))
@@ -760,218 +1216,6 @@ def build_nature():
     return height
 
 # =====================================================================================
-# NEW OTSO: huge arena where every subculture meets (new_otso.jpg)
-# =====================================================================================
-def build_new_otso():
-    name = "new_otso"; c = zone_coll(name); ground(name, c, M_paving)
-    b, p = MB("Buildings_" + name), MB("Props_" + name)
-    P = POLY[name]
-    ax, ay = W(1140, 300)
-    tower = fac_mat("NO_Tower", (54, 48, 70), (24, 22, 36), [WARM, PINK, mix(WARM, LAV, 0.4)], p_lit=0.3, win=(3, 2, 13, 14), noise=14)
-    dome = mat("NO_Dome", plain("tx_nodome", (40, 36, 54), 12, "hv", step=6, line_c=mix(DEEP, PINK, 0.35)), rough=0.3, metal=0.3)
-    crown = [M_neon["pink"], M_neon["mint"], M_neon["lav"], M_neon["warm"]]
-    for (x, y, a) in lots(P, 0, 24, 24, 10, excl=[(ax, ay, 82)], inset=5):
-        fl = int(R.integers(12, 40)); h = fl * 3.2
-        b.box(x, y, 0, 22, 22, h, a, tower, top=M_roof, us=12, vs=12.8, u0=R.integers(4) / 4)
-        if R.random() < 0.6:
-            b.box(x, y, h, 16, 16, R.uniform(6, 20), a, tower, top=M_roof, inset=R.choice([0, 3, 7]), us=12, vs=12.8)
-        b.box(x, y, h, 22.4, 22.4, 0.4, a, crown[R.integers(4)], top=False)
-        decorate(b, x, y, a, 22, 22, h, screens=int(R.integers(1, 4)), blade=0.6, roof=0.35, stack=0.3)
-    # arena: moat ring, dome, glowing band, four causeways, banners for the communities
-    p.cyl(ax, ay, 0, 92, 0.1, M_paving, segs=32, us=8, vs=8)
-    p.cyl(ax, ay, 0, 80, 0.2, M_water, segs=32, us=10, vs=10)
-    p.cyl(ax, ay, 0, 66, 1.2, M_stone, segs=32, us=8, vs=8, top_m=M_paving)
-    b.cyl(ax, ay, 1.2, 55, 6, dome, segs=24, us=8, vs=6)
-    b.cyl(ax, ay, 7.2, 55.5, 1.0, M_neon["pink"], segs=24, cap=False)
-    b.sphere(ax, ay, 8.2, 55, dome, segs=24, rings=6, hemi=True, scale=(1, 1, 0.62))
-    b.cyl(ax, ay, 42, 6, 2, M_neon["mint"], segs=12)
-    hologram(p, ax, ay, 46, 42, "idol", a=0.3)      # giant idol projected above the arena
-    for i in range(4):
-        a = math.pi / 4 + i * math.pi / 2
-        bx, by = ax + 73 * math.cos(a), ay + 73 * math.sin(a)
-        p.box(bx, by, 0, 18, 10, 1.3, a, M_stone, top=M_paving, us=4, vs=2)
-        gx, gy = ax + 55.5 * math.cos(a), ay + 55.5 * math.sin(a)
-        b.box(gx, gy, 1.2, 3, 10, 6, a, M_neon["warm"])   # glowing gate
-    cols = [PINK, MINT, LAV, mix(PINK, DEEP, 0.4)]
-    for i in range(16):   # banner poles around the plaza: one colour per community
-        a = 2 * math.pi * i / 16; bx, by = ax + 88 * math.cos(a), ay + 88 * math.sin(a)
-        p.box(bx, by, 0, 0.3, 0.3, 12, 0, M_metal)
-        p.box(bx, by, 7, 0.1, 2.2, 5, a, M_neon[["pink", "mint", "lav", "warm"][i % 4]])
-    b.finish(c); p.finish(c)
-
-# =====================================================================================
-# WHAT IN THE HELL IS THIS: gated luxury, villas behind walls, two dark towers
-# =====================================================================================
-def build_what_hell():
-    name = "what_in_the_hell_is_this"; c = zone_coll(name); ground(name, c)
-    b, p = MB("Buildings_" + name), MB("Props_" + name)
-    P = POLY[name]
-    GOLD = mix(PINK, (255, 200, 120), 0.65)
-    villa = fac_mat("WH_Villa", (220, 214, 222), (20, 20, 32), [GOLD, WARM], p_lit=0.6, win=(1, 3, 15, 14), noise=8)
-    glass = fac_mat("WH_TowerGlass", (24, 20, 34), (18, 16, 28), [GOLD], p_lit=0.25, win=(1, 1, 15, 15), noise=6, band=mix(GOLD, DEEP, 0.5))
-    wallm = mat("WH_Wall", plain("tx_whwall", (46, 40, 56), 10, "h", step=8, line_c=mix(GOLD, DEEP, 0.4)))
-    pool = mat("WH_Pool", color=MINT, emit_color=MINT, emit=1.2, rough=0.1)
-    gold = mat("WH_Gold", color=GOLD, emit_color=GOLD, emit=0.6, rough=0.3, metal=0.8)
-    L = lots(P, 0, 34, 34, 10, inset=8)
-    towers = set(R.choice(len(L), 2, replace=False)) if len(L) > 2 else set()
-    for i, (x, y, a) in enumerate(L):
-        if i in towers:
-            h = R.uniform(110, 140)
-            b.box(x, y, 0, 24, 24, h, a, glass, top=M_roof, us=12, vs=12)
-            b.box(x, y, h, 18, 18, 14, a, glass, top=gold, inset=6, us=12, vs=12)
-            b.cyl(x, y, h + 14, 0.4, 16, gold, segs=4, r_top=0.05)
-            decorate(b, x, y, a, 24, 24, h, screens=1, blade=0.0, roof=0.0, z_min=60)
-            continue
-        b.box(x, y, 0, 18, 14, 4, a, villa, top=M_roof, us=12, vs=12)
-        ux, uy = rot(x, y, a, 3, 2); b.box(ux, uy, 4, 14, 12, 3.6, a, villa, top=M_roof, us=12, vs=12)
-        b.box(ux, uy, 7.6, 16, 14, 0.3, a, gold)
-        px_, py_ = rot(x, y, a, -6, -11); p.box(px_, py_, 0, 12, 5, 0.12, a, pool)
-        for (du, dv, w, d) in [(0, -16.5, 34, 0.5), (0, 16.5, 34, 0.5), (-16.5, 0, 0.5, 34), (16.5, 0, 0.5, 34)]:
-            if du == 0 and dv < 0:   # gate gap
-                for s in (-1, 1):
-                    wx, wy = rot(x, y, a, s * 10.5, dv); p.box(wx, wy, 0, 13, d, 2.4, a, wallm, us=8, vs=8)
-                continue
-            wx, wy = rot(x, y, a, du, dv); p.box(wx, wy, 0, w, d, 2.4, a, wallm, us=8, vs=8)
-    # district wall with one gate facing new otso
-    gate = W(1507, 160)
-    for i in range(len(P)):
-        a0, a1 = P[i], P[(i + 1) % len(P)]
-        L_ = math.dist(a0, a1); ang = math.atan2(a1[1] - a0[1], a1[0] - a0[0])
-        segs = max(1, int(L_ / 12))
-        for k in range(segs):
-            t = (k + 0.5) / segs; x, y = a0[0] + (a1[0] - a0[0]) * t, a0[1] + (a1[1] - a0[1]) * t
-            if math.hypot(x - gate[0], y - gate[1]) < 9: continue
-            p.box(x, y, 0, L_ / segs, 0.8, 5, ang, wallm, top=gold, us=8, vs=8)
-    for s in (-1, 1):
-        p.box(gate[0], gate[1] + s * 8, 0, 2, 2, 7, 0, wallm, top=gold)
-        p.box(gate[0], gate[1] + s * 8, 7, 1.2, 1.2, 0.8, 0, M_neon["warm"])
-    b.finish(c); p.finish(c)
-
-# =====================================================================================
-# KITAYGOROD: alt chinatown, tall dense tech towers, life on neon streets
-# =====================================================================================
-def build_kitaygorod():
-    name = "kitaygorod"; c = zone_coll(name); ground(name, c)
-    b, p = MB("Buildings_" + name), MB("Props_" + name)
-    facs = [fac_mat("KG_TowerDark", (36, 32, 48), (20, 18, 30), [MINT, PINK, LAV, WARM], p_lit=0.45, win=(1, 3, 15, 13), noise=10),
-            fac_mat("KG_TowerConcrete", (86, 82, 96), (24, 22, 34), [WARM, MINT], p_lit=0.4, win=(3, 3, 13, 12), noise=20),
-            fac_mat("KG_TowerGlass", mix(DEEP, MINT, 0.25), (20, 30, 40), [MINT, (230, 250, 250)], p_lit=0.35, win=(0, 1, 16, 15), noise=6)]
-    neon = [M_neon["pink"], M_neon["mint"], M_neon["lav"], M_neon["warm"]]
-    shop_c, shop_e = facade("KG_Street", (40, 34, 50), (24, 20, 34), [PINK, MINT, LAV, WARM], p_lit=0.9, win=(1, 3, 15, 15), floors=1, noise=10)
-    street = mat("KG_Street", shop_c, emit_img=shop_e, emit=2.2)
-    for (x, y, a) in lots(POLY[name], 0, 17, 17, 6, inset=4, jitter=2):
-        h = R.uniform(30, 105)
-        b.box(x, y, 0, 15, 15, 5, a, street, top=False, us=12, vs=5)
-        b.box(x, y, 5, 15, 15, h, a, facs[R.integers(3)], top=M_roof, us=12, vs=12, u0=R.integers(4) / 4)
-        if R.random() < 0.5:
-            b.box(x, y, h + 5, 9, 9, R.uniform(4, 14), a, facs[R.integers(3)], top=M_roof, us=12, vs=12)
-        decorate(b, x, y, a, 15, 15, h + 5, screens=int(R.integers(2, 5)), blade=0.9, roof=0.4, stack=0.5, z_min=5.5)
-        if R.random() < 0.12:   # ad-hologram floating over the crossing
-            hx, hy = rot(x, y, a, 11.5, -11.5)
-            hologram(p, hx, hy, 16, R.uniform(10, 16), ["idol", "fox", "koi"][R.integers(3)], a=R.uniform(0, 3))
-        for k in range(3):   # lantern strings across the street
-            lx, ly = rot(x, y, a, -6 + k * 6, -11)
-            p.sphere(lx, ly, 6.5, 0.4, M_neon["pink"] if k % 2 else M_neon["warm"], segs=6, rings=3)
-    zebra = mat("ZebraWhite", color=(225, 225, 225))
-    for (x, y, a) in lots(POLY[name], 0, 17, 17, 6, inset=4)[::5]:   # crossings at some street corners
-        cx, cy = x + 11.5, y - 11.5
-        for k in range(-2, 3):
-            p.box(cx + k * 1.2, cy - 6.5, 0.02, 0.6, 3.0, 0.02, 0, zebra)
-            p.box(cx - 6.5, cy + k * 1.2, 0.02, 3.0, 0.6, 0.02, 0, zebra)
-        for k in range(-4, 5):   # diagonal scramble
-            p.box(cx + k * 0.9, cy + k * 0.9, 0.02, 0.5, 2.4, 0.02, math.pi / 4, zebra)
-    b.finish(c); p.finish(c)
-
-# =====================================================================================
-# FURRY TYPE SHI: bright, tall, moderately expensive, convention park with the bean
-# =====================================================================================
-def build_furry():
-    name = "furry_type_shi"; c = zone_coll(name); ground(name, c, M_paving)
-    b, p = MB("Buildings_" + name), MB("Props_" + name)
-    facs = [fac_mat("FU_Pink", mix(PINK, (255, 235, 245), 0.55), (60, 40, 80), [WARM, (255, 255, 255)], p_lit=0.55, win=(2, 3, 14, 13), band=mix(PINK, (255, 255, 255), 0.3)),
-            fac_mat("FU_Mint", mix(MINT, (240, 255, 250), 0.4), (40, 60, 80), [WARM, PINK], p_lit=0.55, win=(2, 2, 14, 14)),
-            fac_mat("FU_Lav", mix(LAV, (250, 245, 255), 0.4), (50, 40, 80), [MINT, WARM], p_lit=0.5, win=(3, 2, 13, 14), band=mix(LAV, DEEP, 0.3)),
-            fac_mat("FU_Glass", mix(LAV, MINT, 0.5), (60, 80, 100), [(255, 255, 255), MINT], p_lit=0.4, win=(0, 1, 16, 15), noise=8)]
-    pk = W(1720, 920)
-    for (x, y, a) in lots(POLY[name], -34.9, 26, 26, 9, inset=4, excl=[(pk[0], pk[1], 52)]):
-        fl = int(R.integers(12, 30)); h = fl * 3.2; m = facs[R.integers(len(facs))]
-        b.box(x, y, 0, 22, 22, h, a, m, top=M_roof, us=12, vs=12.8, u0=R.integers(4) / 4)
-        top = R.integers(3)
-        if top == 0: b.box(x, y, h, 14, 14, R.uniform(8, 20), a, m, top=M_roof, us=12, vs=12.8)
-        elif top == 1: b.cyl(x, y, h, 9, R.uniform(4, 10), m, segs=10, us=12, vs=12.8, top_m=M_roof)
-        b.box(x, y, h + 0.1, 3, 3, 3, a, M_neon[["pink", "mint", "lav"][R.integers(3)]])
-        decorate(b, x, y, a, 22, 22, h, screens=int(R.integers(1, 3)), blade=0.3, roof=0.3, stack=0.2)
-    # convention park: lawn, path ring, the bean, a stage and tents (furry_type_shi.jpg)
-    x, y = pk
-    p.cyl(x, y, 0, 50, 0.15, M_grass, segs=24, us=8, vs=8)
-    p.cyl(x, y, 0.15, 30, 0.05, M_paving, segs=24, us=8, vs=8)
-    chrome = mat("FU_Chrome", color=(200, 196, 220), rough=0.05, metal=1.0)
-    p.sphere(x, y, 3.0, 7.0, chrome, segs=16, rings=6, scale=(1.5, 1.0, 0.65))
-    hologram(p, x - 22, y + 18, 3, 22, "fox", a=0.8)   # convention mascot hologram
-    sx, sy = x + 20, y - 22
-    p.box(sx, sy, 0, 16, 9, 1.4, 0.6, M_paving)
-    bx, by = rot(sx, sy, 0.6, 0, 4.2); p.box(bx, by, 1.4, 16, 0.3, 7, 0.6, M_neon["pink"])
-    tents = [mat("FU_TentPink", plain("tx_tentp", PINK, 10, "v", step=4, line_c=(255, 230, 245))),
-             mat("FU_TentMint", plain("tx_tentm", MINT, 10, "v", step=4, line_c=(240, 255, 250)))]
-    for i in range(7):
-        a = 2.4 + i * 0.42; tx, ty = x + 40 * math.cos(a), y + 40 * math.sin(a)
-        p.cyl(tx, ty, 0, 3.2, 2.4, tents[i % 2], segs=6, us=4, vs=2)
-        p.cyl(tx, ty, 2.4, 3.6, 2.4, tents[i % 2], segs=6, r_top=0, us=4, vs=2)
-    for i in range(22):
-        a = R.uniform(0, 2 * math.pi); r = R.uniform(33, 48)
-        tree_round(p, x + r * math.cos(a), y + r * math.sin(a), 0.15, R.uniform(0.9, 1.3))
-    for i in range(12):
-        a = 2 * math.pi * i / 12; lamp(p, x + 31 * math.cos(a), y + 31 * math.sin(a), M_neon[["pink", "mint", "lav"][i % 3]], h=4)
-    b.finish(c); p.finish(c)
-
-# =====================================================================================
-# RABOTYAGI: factory area, halls with sawtooth roofs, tanks, stacks, pipe racks
-# =====================================================================================
-def build_rabotyagi():
-    name = "rabotyagi"; c = zone_coll(name); ground(name, c)
-    b, p = MB("Buildings_" + name), MB("Props_" + name)
-    hall = fac_mat("RB_Hall", (96, 92, 104), (30, 28, 40), [WARM, mix(WARM, MINT, 0.5)], p_lit=0.5, win=(1, 3, 15, 8), noise=18, band=(76, 72, 86))
-    corr = mat("RB_Corrugated", plain("tx_corr", (110, 108, 120), 14, "v", step=2))
-    tank = mat("RB_Tank", plain("tx_tank", (170, 168, 180), 14, "h", step=8))
-    st = np.zeros((32, 8, 3)); st[:] = (232, 232, 238); st[0:4] = st[8:12] = mix(PINK, (220, 40, 60), 0.6)
-    stack = mat("RB_Stack", to_image("tx_rb_stack", u8(st)))
-    SOD = mix(WARM, (255, 170, 80), 0.5); sod = mat("RB_Sodium", color=SOD, emit_color=SOD, emit=4.0)
-    for (x, y, a) in lots(POLY[name], -34.9, 44, 32, 10, inset=4):
-        kind = R.choice(["hall", "hall", "tanks", "stack"])
-        if kind == "hall":
-            hh = R.uniform(8, 14)
-            b.box(x, y, 0, 40, 28, hh, a, hall, top=False, us=12, vs=hh)
-            decorate(b, x, y, a, 40, 28, hh + 3.5, screens=0, blade=0.0, roof=0.2)
-            for k in range(5):   # sawtooth roof
-                ux, uy = rot(x, y, a, -16 + k * 8, 0)
-                b.box(ux, uy, hh, 8, 28, 3.5, a, corr, inset=0, us=4, vs=4, top=M_roof)
-                b.face([rot(ux, uy, a, 4, -14) + (hh,), rot(ux, uy, a, 4, 14) + (hh,), rot(ux, uy, a, 4, 14) + (hh + 3.5,), rot(ux, uy, a, 4, -14) + (hh + 3.5,)],
-                       [(0, 0), (1, 0), (1, 1), (0, 1)], M_neon["warm"])
-        elif kind == "tanks":
-            for du in (-11, 11):
-                for dv in (-7, 7):
-                    if R.random() < 0.8:
-                        tx, ty = rot(x, y, a, du, dv); r = R.uniform(4, 6.5)
-                        b.cyl(tx, ty, 0, r, R.uniform(8, 16), tank, segs=10, us=8, vs=8)
-            p.tube((*rot(x, y, a, -20, -14), 5), (*rot(x, y, a, 20, -14), 5), 0.6, M_metal)
-        else:
-            b.box(x, y, 0, 24, 18, 18, a, hall, top=M_roof, us=12, vs=18)
-            for k in (-1, 1):
-                sx, sy = rot(x, y, a, k * 8, 12)
-                b.cyl(sx, sy, 0, 2.6, R.uniform(45, 70), stack, segs=8, r_top=1.8, us=6, vs=18)
-            for i in range(6):   # refinery lattice of lights (rabotyagi.jpg)
-                lx, ly = rot(x, y, a, R.uniform(-12, 12), R.uniform(-9, 9))
-                p.box(lx, ly, 18 + R.uniform(0, 8), 0.4, 0.4, 0.4, 0, sod)
-        # pipe rack along the street + sodium lamps
-        r0 = rot(x, y, a, -22, -20); r1 = rot(x, y, a, 22, -20)
-        for t in (0.0, 0.5, 1.0):
-            px_, py_ = r0[0] + (r1[0] - r0[0]) * t, r0[1] + (r1[1] - r0[1]) * t
-            p.box(px_, py_, 0, 0.4, 0.4, 6, a, M_metal, us=1, vs=1)
-        p.tube((*r0, 6), (*r1, 6), 0.5, M_metal); p.tube((*rot(*r0, a, 0, 0.9), 6), (*rot(*r1, a, 0, 0.9), 6), 0.35, tank)
-        lamp(p, *rot(x, y, a, 0, -18.5), sod, h=7)
-    b.finish(c); p.finish(c)
-
-# =====================================================================================
 # RIVER, embankments, bridges
 # =====================================================================================
 def build_river(height_fn):
@@ -991,7 +1235,7 @@ def build_river(height_fn):
     for i, (x, y) in enumerate(RIVER):
         nx, ny = normal(i); left.append((x + nx * hw, y + ny * hw)); right.append((x - nx * hw, y - ny * hw))
     for i in range(len(RIVER) - 1):
-        z = 0.04
+        z = 0.2   # above the 0.15 m pavements so blocks never cover the water
         quad = [(*right[i], z), (*right[i + 1], z), (*left[i + 1], z), (*left[i], z)]
         r.face(quad, [(v[0] / 10, v[1] / 10) for v in quad], M_water)
         for side in (left, right):
