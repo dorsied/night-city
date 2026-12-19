@@ -19,7 +19,7 @@ import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
-from common import mix, to_image, srgb_to_lin, reset
+from common import PAL, mix, to_image, srgb_to_lin, reset, export_glb
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "assets", "models", "city")
@@ -104,31 +104,7 @@ def lin(c):
     return (*[float(x) for x in srgb_to_lin(np.array(c, float))], 1.0)
 
 MATS = {}
-MAPS = {}   # image name -> (height 0..1, roughness or None), registered by the texture makers
-
-def data_image(name, arr):
-    img = to_image(name, arr); img.colorspace_settings.name = 'Non-Color'; return img
-
-def normal_from_height(hgt, strength=3.0):
-    """Tangent-space (OpenGL, +Y up) normal map from a height field, top row first."""
-    dx = (np.roll(hgt, -1, 1) - np.roll(hgt, 1, 1)) * strength
-    dy = (np.roll(hgt, -1, 0) - np.roll(hgt, 1, 0)) * strength
-    n = np.dstack([-dx, dy, np.ones_like(hgt)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
-    return u8((n * 0.5 + 0.5) * 255)
-
-def puddles(h, w, amount):
-    """Soft blobs of standing water (0 = dry, 1 = puddle)."""
-    yy, xx = np.mgrid[0:h, 0:w]; m = np.zeros((h, w))
-    for _ in range(int(amount)):
-        cx, cy, r = R.uniform(0, w), R.uniform(0, h), R.uniform(w * 0.06, w * 0.2)
-        dx_ = np.minimum(abs(xx - cx), w - abs(xx - cx)); dy_ = np.minimum(abs(yy - cy), h - abs(yy - cy))
-        m = np.maximum(m, np.clip(1.4 - np.hypot(dx_, dy_ * 1.6) / r, 0, 1))
-    return m
-
-def mat(name, img=None, color=(200, 200, 200), emit_img=None, emit_color=None, emit=0.0, rough=0.9, metal=0.0,
-        wet=0.0, bump=3.0):
-    """Principled material. Textures registered in MAPS also get a normal map and a
-    roughness/metal (glTF ORM) map; wet > 0 adds glossy puddles that mirror the neon."""
+def mat(name, img=None, color=(200, 200, 200), emit_img=None, emit_color=None, emit=0.0, rough=0.9, metal=0.0):
     if name in MATS:
         return MATS[name]
     m = bpy.data.materials.new(name); m.use_nodes = True
@@ -136,28 +112,12 @@ def mat(name, img=None, color=(200, 200, 200), emit_img=None, emit_color=None, e
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = metal
     if img is not None:
-        t = nt.nodes.new("ShaderNodeTexImage"); t.image = img; t.interpolation = 'Linear'
+        t = nt.nodes.new("ShaderNodeTexImage"); t.image = img; t.interpolation = 'Closest'
         nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
-        if img.name in MAPS:
-            hgt, rmap = MAPS[img.name]
-            hh, ww = hgt.shape
-            if rmap is None:
-                rmap = np.clip(rough + (R.random((hh, ww)) - 0.5) * 0.12 + (hgt - 0.5) * 0.15, 0.03, 1)
-            if wet:
-                pd = puddles(hh, ww, wet); rmap = rmap * (1 - pd) + 0.04 * pd; hgt = hgt * (1 - pd) + 0.3 * pd
-            orm = np.dstack([np.ones((hh, ww)), rmap, np.full((hh, ww), metal)]) * 255
-            to = nt.nodes.new("ShaderNodeTexImage"); to.image = data_image(name + "_orm", u8(orm))
-            sep = nt.nodes.new("ShaderNodeSeparateColor")
-            nt.links.new(to.outputs["Color"], sep.inputs["Color"])
-            nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
-            nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
-            tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = data_image(name + "_n", normal_from_height(hgt, bump))
-            nm = nt.nodes.new("ShaderNodeNormalMap")
-            nt.links.new(tn.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     else:
         bsdf.inputs["Base Color"].default_value = lin(color)
     if emit_img is not None:
-        t = nt.nodes.new("ShaderNodeTexImage"); t.image = emit_img; t.interpolation = 'Linear'
+        t = nt.nodes.new("ShaderNodeTexImage"); t.image = emit_img; t.interpolation = 'Closest'
         nt.links.new(t.outputs["Color"], bsdf.inputs["Emission Color"])
         bsdf.inputs["Emission Strength"].default_value = emit
     elif emit_color is not None:
@@ -201,64 +161,37 @@ def facade(name, wall, glass, lits, p_lit=0.35, win=(4, 3, 12, 12), cell=16, bay
             a[f * cell + cell - 5:f * cell + cell - 1, ::cell] = wall
     return to_image(name, u8(a)), to_image(name + "_e", u8(e))
 
-def blur(x, k=2):
-    for _ in range(k):
-        x = (x + np.roll(x, 1, 0) + np.roll(x, -1, 0) + np.roll(x, 1, 1) + np.roll(x, -1, 1)) / 5
-    return x
-
 def plain(name, base, noise=20, lines=None, size=32, step=8, line_c=None, speck=None):
-    """Tiling surface at 2x the old resolution: two-scale noise (blotches + grain),
-    grooves along the lines that also go into the height map."""
-    S = size * 2; st = step * 2
-    a = np.zeros((S, S, 3)); a[:] = base
-    blot = blur(R.random((S, S)), 6) - 0.5
-    grain = R.random((S, S)) - 0.5
-    a += (blot * 2.2 * noise + grain * 0.6 * noise)[..., None]
-    hgt = 0.6 + blot * 0.8 + grain * 0.15
+    a = np.zeros((size, size, 3)); a[:] = base
+    a += (R.random((size, size, 1)) - 0.5) * noise
     if lines:
         lc = line_c if line_c is not None else mix(base, (0, 0, 0), 0.35)
-        if "h" in lines: a[::st] = lc; hgt[::st] = 0.0
-        if "v" in lines: a[:, ::st] = lc; hgt[:, ::st] = 0.0
+        if "h" in lines: a[::step] = lc
+        if "v" in lines: a[:, ::step] = lc
     if speck is not None:
-        m = R.random((S, S)) < speck[1]; a[m] = speck[0]; hgt[m] += 0.3
-    MAPS[name] = (np.clip(blur(hgt, 1), 0, 1), None)
+        m = R.random((size, size)) < speck[1]; a[m] = speck[0]
     return to_image(name, u8(a))
 
-def fac_mat(name, wall, glass, lits=None, arch=False, band=None, noise=16, cell=32, bays=4, floors=4, **_):
-    """Facade tile (bays x floors): wall with blotchy weathering and rain streaks,
-    recessed glossy glass with frames and sills, no lit windows (billboards carry
-    the light). Height + roughness go to MAPS for the normal / ORM maps."""
+def fac_mat(name, wall, glass, lits=None, arch=False, band=None, noise=16, cell=16, bays=4, floors=4, **_):
+    """Plain facade: wall + a dim glass ribbon per floor (arched windows for the
+    old town), no lit windows. Billboards carry the light instead."""
     h, w = floors * cell, bays * cell
     a = np.zeros((h, w, 3)); a[:] = wall
-    blot = blur(R.random((h, w)), 6) - 0.5
-    a += (blot * 2.5 * noise + (R.random((h, w)) - 0.5) * 0.7 * noise)[..., None]
-    streak = blur(np.repeat(R.random((1, w)) ** 3, h, 0) * np.linspace(0.3, 1.0, h)[:, None], 1)
-    a *= (1 - 0.25 * streak)[..., None]                              # rain streaks under sills
-    hgt = np.full((h, w), 0.8) + blot * 0.2; rough = np.full((h, w), 0.85)
-    g = np.array(mix(glass, wall, 0.25), float)
-    frame = np.array(mix(wall, (30, 30, 34), 0.55), float)
-    q = cell / 16.0
-    def window(y0, y1, x0, x1):
-        a[y0:y1, x0:x1] = frame; hgt[y0:y1, x0:x1] = 0.45
-        a[y0 + 1:y1 - 1, x0 + 1:x1 - 1] = g * (0.8 + 0.4 * R.random())
-        a[y0 + 1:y1 - 1, x0 + 1:x1 - 1] += np.linspace(18, -10, y1 - y0 - 2)[:, None, None]   # sky reflection
-        hgt[y0 + 1:y1 - 1, x0 + 1:x1 - 1] = 0.2; rough[y0 + 1:y1 - 1, x0 + 1:x1 - 1] = 0.08
-        a[y1:y1 + 1, x0 - 1:x1 + 1] = mix(wall, (255, 255, 255), 0.25); hgt[y1:y1 + 1, x0 - 1:x1 + 1] = 1.0   # sill
+    a += (R.random((h, w, 1)) - 0.5) * noise
+    g = np.array(mix(glass, wall, 0.35), float)
     for f in range(floors):
         y0 = f * cell
         if arch:
             for b_ in range(bays):
-                x0 = b_ * cell; window(y0 + int(3 * q), y0 + int(13 * q), x0 + int(5 * q), x0 + int(11 * q))
-                for k in range(int(q) + 1):   # round the top
-                    a[y0 + int(3 * q) + k, x0 + int(5 * q):x0 + int(5 * q) + int(q) + 1 - k] = wall
-                    a[y0 + int(3 * q) + k, x0 + int(11 * q) - int(q) - 1 + k:x0 + int(11 * q)] = wall
+                x0 = b_ * cell
+                a[y0 + 3:y0 + 13, x0 + 5:x0 + 11] = g
+                a[y0 + 3, x0 + 5] = a[y0 + 3, x0 + 10] = wall
         else:
-            for b_ in range(bays):
-                x0 = b_ * cell; window(y0 + int(4 * q), y0 + int(11 * q), x0 + 1, x0 + cell - 1)
+            a[y0 + 4:y0 + 11, :] = g
+            a[y0 + 4:y0 + 11, ::cell] = wall
         if band is not None:
-            a[y0 + cell - int(2 * q):y0 + cell] = band; hgt[y0 + cell - int(2 * q):y0 + cell] = 1.0
-    MAPS[name] = (np.clip(hgt, 0, 1), np.clip(rough + blot * 0.1, 0.04, 1))
-    return mat(name, to_image(name, u8(a)), bump=4.0)
+            a[y0 + cell - 2:y0 + cell] = band
+    return mat(name, to_image(name, u8(a)))
 
 # Softened stand-ins for the palette: zone code mixes these, so the whole city
 # shifts to calm concrete / slate / teal with a dusty pink accent.
@@ -268,13 +201,13 @@ LAV = (178, 174, 184)       # light concrete with a hint of #AC9ACC
 DEEP = (38, 40, 52)         # night slate instead of #3B2762
 WARM = (255, 206, 140)
 GRASS = (58, 82, 60)
-ASPHALT = (78, 78, 84)        # real asphalt albedo (~0.1), so lamp pools read
+ASPHALT = (44, 44, 50)
 
-M_asphalt = mat("Asphalt", plain("tx_asphalt", ASPHALT, 18, speck=((70, 64, 86), 0.03)), rough=0.7, wet=7)
-M_paving = mat("Paving", plain("tx_paving", mix(LAV, DEEP, 0.55), 16, "hv", step=8), rough=0.6, wet=4)
+M_asphalt = mat("Asphalt", plain("tx_asphalt", ASPHALT, 18, speck=((70, 64, 86), 0.03)))
+M_paving = mat("Paving", plain("tx_paving", mix(LAV, DEEP, 0.55), 16, "hv", step=8))
 M_grass = mat("Grass", plain("tx_grass", GRASS, 26, speck=(mix(GRASS, MINT, 0.3), 0.08)))
 M_water = mat("River", plain("tx_water", mix(DEEP, MINT, 0.18), 14, "h", step=5, line_c=mix(DEEP, MINT, 0.4)),
-              emit_color=mix(DEEP, MINT, 0.3), emit=0.1, rough=0.04)
+              emit_color=mix(DEEP, MINT, 0.3), emit=0.25, rough=0.15)
 M_stone = mat("Embankment", plain("tx_embank", mix(LAV, (90, 88, 100), 0.6), 18, "hv", step=8))
 M_roof = mat("RoofFlat", plain("tx_roof", (44, 38, 56), 18, "h", step=16))
 M_metal = mat("Metal", plain("tx_metal", (70, 66, 86), 14, "h", step=4), rough=0.5, metal=0.4)
@@ -344,14 +277,8 @@ def pick(kind):
     return ADS[kind][R.integers(len(ADS[kind]))]
 
 def panel(b, x, y, z, a, w, h, m, depth=0.25):
-    """Flat screen whose -Y side faces outward at angle a (texture spans the face).
-    Big screens also get a coloured glow light that spills onto the street."""
+    """Flat screen whose -Y side faces outward at angle a (texture spans the face)."""
     b.box(x, y, z, w, depth, h, a, m, top=M_frame, us=w, vs=h)
-    if w * h >= 8:
-        img = m.node_tree.nodes["Image Texture"].image if "Image Texture" in m.node_tree.nodes else None
-        col = tuple(int(c * 255) for c in np.array(img.pixels[:]).reshape(-1, 4)[:, :3].mean(0) ** (1 / 2.2)) if img else (255, 255, 255)
-        gx, gy = rot(x, y, a, 0, -3.0)
-        LIGHTS.append(("AdGlow", (gx, gy, z + h * 0.4), col, 2))
 
 def holo_texture(name, kind, col):
     S = 64; yy, xx = np.mgrid[0:S, 0:S]
@@ -495,10 +422,7 @@ def tree_round(b, x, y, z, s=1.0):
     b.cyl(x, y, z, 0.2 * s, 2.2 * s, M_bark, segs=4)
     b.sphere(x, y, z + 3.4 * s, 1.8 * s, M_leaf, segs=6, rings=3, scale=(1, 1, 0.85))
 
-LIGHTS = []   # (kind, (x, y, z), rgb 0..255, priority) -> real point lights, see add_lights()
-
-def lamp(b, x, y, m=None, h=5.0, light=False):
-    if light: LIGHTS.append(("Lamp", (x, y, h - 0.4), (255, 196, 130), 1))
+def lamp(b, x, y, m=None, h=5.0):
     b.box(x, y, 0, 0.18, 0.18, h, 0, M_metal, us=1, vs=1)
     b.box(x, y, h, 0.5, 0.5, 0.35, 0, m or M_neon["warm"])
 
@@ -580,8 +504,6 @@ class Excl:
         return any(math.hypot(q[0] - x, q[1] - y) < r + pad for x, y, r in self.c) or \
                any(dseg(q, (x0, y0), (x1, y1)) < r + pad for x0, y0, x1, y1, r in self.k)
 
-VIEWS = {}   # zone -> ((x, y), heading): street-level camera / spawn points
-
 def lay_out(zone, st, excl):
     """Cut the zone into blocks and line every block edge with buildings.
     Returns blocks and frontage slots (x, y, a, w, d, rank) with a facing the street (-y)."""
@@ -589,11 +511,6 @@ def lay_out(zone, st, excl):
     if sum(P[i][0] * P[(i + 1) % len(P)][1] - P[(i + 1) % len(P)][0] * P[i][1] for i in range(len(P))) < 0:
         P = P[::-1]
     blocks = split_blocks([(q, 0) for q in P], st["block"], st["widths"], st["jitter"])
-    main = [(math.dist(b_[i][0], b_[(i + 1) % len(b_)][0]), b_[i][0], b_[(i + 1) % len(b_)][0])
-            for b_ in blocks for i in range(len(b_)) if b_[i][1] == 1]
-    if main:   # street-level viewpoint in the middle of the longest main street
-        L, A, B = max(main); ux, uy = (B[0] - A[0]) / L, (B[1] - A[1]) / L; off = st["widths"][0] / 2
-        VIEWS[zone] = ((A[0] + ux * L * 0.15 + uy * off, A[1] + uy * L * 0.15 - ux * off), math.atan2(uy, ux))
     slots, placed = [], []
     clear = RIVER_W / 2 + 4
     for blk in blocks:
@@ -635,7 +552,7 @@ def street_lamps(p, blocks, m=None, every=24, max_rank=1):
             L = math.dist(A, B)
             for t in np.arange(6, L - 4, every):
                 ux, uy = (B[0] - A[0]) / L, (B[1] - A[1]) / L
-                lamp(p, A[0] + ux * t - uy * 1.2, A[1] + uy * t + ux * 1.2, light=rank <= 1)
+                lamp(p, A[0] + ux * t - uy * 1.2, A[1] + uy * t + ux * 1.2)
 
 def street_trees(p, blocks, every=11, max_rank=2):
     for blk in blocks:
@@ -956,7 +873,7 @@ def build_new_otso():
     crane_m = mat("NO_CraneYellow", plain("tx_nocrane", (220, 170, 40), 10, "hv", step=4, line_c=(60, 50, 20)))
     blocks, slots = lay_out(name, dict(block=6000, widths=[16, 11, 8], jitter=0.45, width=(14, 36), depth=(12, 28),
                                        gap=(3, 12), setback=2), Excl([(ax, ay, 95)]))
-    sidewalks(p, blocks, mat("NO_Asphalt", plain("tx_noasph", (52, 52, 56), 24, speck=((90, 90, 90), 0.05)), rough=0.75, wet=8))
+    sidewalks(p, blocks, mat("NO_Asphalt", plain("tx_noasph", (52, 52, 56), 24, speck=((90, 90, 90), 0.05))))
     for (x, y, a, w, d, rank) in slots:
         kind = R.choice(["warehouse", "warehouse", "frame", "block", "containers"])
         if kind == "warehouse":
@@ -1355,28 +1272,6 @@ build_furry()
 build_rabotyagi()
 build_river(None)
 
-def add_lights(max_lamps=260, max_glow=140, spacing=(26.0, 18.0)):
-    """Turn a spread-out subset of lamp heads and big screens into point lights
-    (exported as KHR_lights_punctual; scenes/city/city_map.tscn tunes them for Godot)."""
-    coll = zone_coll_named("lights"); kept = {"Lamp": [], "AdGlow": []}
-    for kind, pos, col, _ in sorted(LIGHTS, key=lambda l: R.random()):
-        lim, sp = (max_lamps, spacing[0]) if kind == "Lamp" else (max_glow, spacing[1])
-        if len(kept[kind]) >= lim or any(math.dist(pos, q) < sp for q in kept[kind]): continue
-        kept[kind].append(pos)
-        ld = bpy.data.lights.new(f"{kind}_{len(kept[kind]):03d}", 'POINT')
-        ld.color = [c / 255 for c in col]; ld.energy = 2500 if kind == "Lamp" else 3000; ld.shadow_soft_size = 0.4
-        ld.use_custom_distance = True; ld.cutoff_distance = 28
-        try: ld.use_shadow = kind == "Lamp"
-        except Exception: pass
-        o = bpy.data.objects.new(ld.name, ld); o.location = pos; coll.objects.link(o)
-    print("lights:", {k: len(v) for k, v in kept.items()})
-
-add_lights()
-for zone, ((vx, vy), hd) in VIEWS.items():   # empties a camera or the player can start from
-    e = bpy.data.objects.new("View_" + zone, None); e.empty_display_type = 'SINGLE_ARROW'
-    e.location = (vx, vy, 1.7); e.rotation_euler = (math.radians(90), 0, hd - math.pi / 2)
-    bpy.data.collections["lights"].objects.link(e)
-
 # dark backdrop ground so the map edge doesn't float
 bg = MB("Ground_Outskirts")
 x0, y0 = W(-200, -150); x1, y1 = W(2200, 1500)
@@ -1387,20 +1282,15 @@ bg.finish(ROOT_COLL)
 # night world + moon light for previews (Godot uses its own environment)
 world = bpy.data.worlds.new("Night"); world.use_nodes = True
 world.node_tree.nodes["Background"].inputs[0].default_value = lin(mix(DEEP, (10, 8, 20), 0.5))
-world.node_tree.nodes["Background"].inputs[1].default_value = 1.2
-ee = bpy.context.scene.eevee
-for attr, val in (("use_raytracing", True), ("use_shadows", True), ("volumetric_end", 400.0)):
-    try: setattr(ee, attr, val)
-    except Exception: pass
+world.node_tree.nodes["Background"].inputs[1].default_value = 1.0
 bpy.context.scene.world = world
-sun = bpy.data.lights.new("Moon", "SUN"); sun.energy = 0.6; sun.color = lin(mix(LAV, (255, 255, 255), 0.4))[:3]
+sun = bpy.data.lights.new("Moon", "SUN"); sun.energy = 2.5; sun.color = lin(mix(LAV, (255, 255, 255), 0.4))[:3]
 so = bpy.data.objects.new("Moon", sun); so.rotation_euler = (math.radians(50), 0, math.radians(30))
 bpy.context.scene.collection.objects.link(so)
 
 if __name__ == "__main__" and not os.environ.get("CITY_NO_SAVE"):
     os.makedirs(OUT, exist_ok=True); os.makedirs(SRC, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SRC, "city_map.blend"))
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "city_map.glb"), export_format='GLB', export_apply=True,
-                              export_lights=True, export_image_format='AUTO', export_yup=True)
+    export_glb(os.path.join(OUT, "city_map.glb"))
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == 'MESH')
 print("objects:", len([o for o in bpy.data.objects if o.type == 'MESH']), "tris:", tris, "materials:", len(bpy.data.materials))
