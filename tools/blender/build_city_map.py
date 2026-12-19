@@ -663,7 +663,7 @@ def build_trade_center():
     street_lamps(p, blocks, every=20, max_rank=3)
     # central square: plague column + fountain + statue (trade_center.jpg)
     x, y = sq
-    p.cyl(x, y, 0.0, 34, 0.12, M_paving, segs=24, us=8, vs=8)
+    p.cyl(x, y, 0.0, 34, 0.35, M_paving, segs=24, us=8, vs=8)   # plaza sits 0.2 m above the 0.15 m pavements
     p.cyl(x, y, 0.12, 6.0, 1.2, cornice, segs=12); p.cyl(x, y, 0.12, 5.4, 0.9, M_water, segs=12)
     p.box(x, y, 1.3, 2.6, 2.6, 3.0, 0, cornice, us=2, vs=3)
     for i, (r1, r2, h) in enumerate([(1.1, 0.9, 6), (0.9, 0.5, 5), (0.6, 0.2, 4)]):
@@ -730,14 +730,14 @@ def build_lil_sapporo():
     street_trees(p, blocks, every=13, max_rank=1)
     # Odori park: grass strip, two rows of trees, fountains, lamps
     cx, cy = (s0[0] + s1[0]) / 2, (s0[1] + s1[1]) / 2
-    p.box(cx, cy, 0, L - 10, 26, 0.15, ang, M_grass, top=M_grass, us=8, vs=8, tile_top=8)
-    p.box(cx, cy, 0, L - 10, 4, 0.2, ang, M_paving, top=M_paving, us=8, vs=8, tile_top=8)
+    p.box(cx, cy, 0, L - 10, 26, 0.35, ang, M_grass, top=M_grass, us=8, vs=8, tile_top=8)
+    p.box(cx, cy, 0, L - 10, 4, 0.45, ang, M_paving, top=M_paving, us=8, vs=8, tile_top=8)
     for t in np.arange(30, L - 30, 9):
         for side in (-1, 1):
-            tx, ty = rot(s0[0], s0[1], ang, t, side * 9); tree_round(p, tx, ty, 0.15, R.uniform(0.9, 1.2))
+            tx, ty = rot(s0[0], s0[1], ang, t, side * 9); tree_round(p, tx, ty, 0.35, R.uniform(0.9, 1.2))
     for t in np.arange(60, L - 40, 70):
         fx, fy = rot(s0[0], s0[1], ang, t, 0)
-        p.cyl(fx, fy, 0.15, 4, 0.6, M_stone, segs=10); p.cyl(fx, fy, 0.15, 3.6, 0.5, M_water, segs=10)
+        p.cyl(fx, fy, 0.35, 4, 0.6, M_stone, segs=10); p.cyl(fx, fy, 0.35, 3.6, 0.5, M_water, segs=10)
         p.cyl(fx, fy, 0.6, 0.3, 2.0, M_neon["mint"], segs=5)
         for side in (-1, 1):
             lx, ly = rot(fx, fy, ang, 6, side * 4); lamp(p, lx, ly, h=4)
@@ -815,7 +815,7 @@ def build_strange():
             rx, ry = rot(x, y, a, R.uniform(-w / 2 - 4, w / 2 + 4), R.uniform(-d - 2, d + 2))
             s = R.uniform(0.5, 2.2); p.box(rx, ry, 0, s, s * 0.8, s * 0.5, R.uniform(0, 3), rubble)
     x, y = pg
-    p.cyl(x, y, 0, 26, 0.08, asph, segs=12, us=8, vs=8)
+    p.cyl(x, y, 0, 26, 0.25, asph, segs=12, us=8, vs=8)
     for i in range(4):   # red climbing frame (starnge.jpg)
         x0 = x - 6 + i * 2
         p.tube((x0, y - 2, 0), (x0, y - 2, 2.4), 0.12, rust); p.tube((x0, y - 2, 2.4), (x0, y + 1, 2.4), 0.12, rust)
@@ -908,8 +908,8 @@ def build_new_otso():
         b.box(cxp + 1.5, cyp, H + 1.6, 3, 3, 2.5, 0, M_neon["warm"])
         p.tube((cxp + 24, cyp, H), (cxp + 24, cyp, H - 22), 0.05, M_metal)
     # arena: moat ring, dome, glowing band, four causeways, banners for the communities
-    p.cyl(ax, ay, 0, 92, 0.1, M_paving, segs=32, us=8, vs=8)
-    p.cyl(ax, ay, 0, 80, 0.2, M_water, segs=32, us=10, vs=10)
+    p.cyl(ax, ay, 0, 92, 0.35, M_paving, segs=32, us=8, vs=8)
+    p.cyl(ax, ay, 0, 80, 0.55, M_water, segs=32, us=10, vs=10)
     p.cyl(ax, ay, 0, 66, 1.2, M_stone, segs=32, us=8, vs=8, top_m=M_paving)
     b.cyl(ax, ay, 1.2, 55, 6, dome, segs=24, us=8, vs=6)
     b.cyl(ax, ay, 7.2, 55.5, 1.0, M_neon["pink"], segs=24, cap=False)
@@ -961,7 +961,7 @@ def build_what_hell():
         ux, uy = rot(x, y, a, R.uniform(-3, 3), R.uniform(-2, 2))
         b.box(ux, uy, h1, w * R.uniform(0.5, 0.8), d * 0.55, 3.4, a + R.uniform(-0.15, 0.15), m, top=M_roof, us=12, vs=12)
         b.box(ux, uy, h1 + 3.4, w * 0.85, d * 0.65, 0.3, a, [gold, timber][R.integers(2)])
-        px_, py_ = rot(x, y, a, R.uniform(-4, 4), d * 0.38); p.box(px_, py_, 0, w * 0.45, 4, 0.12, a, pool_m)
+        px_, py_ = rot(x, y, a, R.uniform(-4, 4), d * 0.38); p.box(px_, py_, 0, w * 0.45, 4, 0.35, a, pool_m)
         for (du, dv, ww, dd) in [(0, d / 2 + 2, w + 4, 0.5), (-w / 2 - 2, 0, 0.5, d + 4), (w / 2 + 2, 0, 0.5, d + 4)]:
             wx, wy = rot(x, y, a, du, dv); p.box(wx, wy, 0, ww, dd, 2.4, a, wallm, us=8, vs=8)
         for s in (-1, 1):
@@ -1084,8 +1084,8 @@ def build_furry():
     street_trees(p, blocks, every=10, max_rank=2)
     street_lamps(p, blocks, every=24, max_rank=1)
     x, y = pk   # convention park: lawn, path ring, the bean, stage, tents (furry_type_shi.jpg)
-    p.cyl(x, y, 0, 50, 0.15, M_grass, segs=24, us=8, vs=8)
-    p.cyl(x, y, 0.15, 30, 0.05, M_paving, segs=24, us=8, vs=8)
+    p.cyl(x, y, 0, 50, 0.35, M_grass, segs=24, us=8, vs=8)
+    p.cyl(x, y, 0.35, 30, 0.1, M_paving, segs=24, us=8, vs=8)
     chrome = mat("FU_Chrome", color=(200, 200, 210), rough=0.05, metal=1.0)
     p.sphere(x, y, 3.0, 7.0, chrome, segs=16, rings=6, scale=(1.5, 1.0, 0.65))
     hologram(p, x - 22, y + 18, 3, 22, "fox", a=0.8)   # convention mascot hologram
@@ -1100,7 +1100,7 @@ def build_furry():
         p.cyl(tx, ty, 2.4, 3.6, 2.4, tents[i % 2], segs=6, r_top=0, us=4, vs=2)
     for i in range(22):
         a = R.uniform(0, 2 * math.pi); r = R.uniform(33, 48)
-        tree_round(p, x + r * math.cos(a), y + r * math.sin(a), 0.15, R.uniform(0.9, 1.3))
+        tree_round(p, x + r * math.cos(a), y + r * math.sin(a), 0.35, R.uniform(0.9, 1.3))
     for i in range(12):
         a = 2 * math.pi * i / 12; lamp(p, x + 31 * math.cos(a), y + 31 * math.sin(a), M_neon[["pink", "mint", "lav"][i % 3]], h=4)
     b.finish(c); p.finish(c)
@@ -1187,7 +1187,7 @@ def build_nature():
     for i in range(len(gx) - 1):
         for j in range(len(gy) - 1):
             cx, cy = gx[i] + step / 2, gy[j] + step / 2
-            if not pip((cx, cy), P): continue
+            if not all(pip(q, P) for q in ((gx[i], gy[j]), (gx[i + 1], gy[j]), (gx[i + 1], gy[j + 1]), (gx[i], gy[j + 1]))): continue
             q = [(gx[i], gy[j], Hs[i, j]), (gx[i + 1], gy[j], Hs[i + 1, j]),
                  (gx[i + 1], gy[j + 1], Hs[i + 1, j + 1]), (gx[i], gy[j + 1], Hs[i, j + 1])]
             hz = sum(v[2] for v in q) / 4
@@ -1235,7 +1235,7 @@ def build_river(height_fn):
     for i, (x, y) in enumerate(RIVER):
         nx, ny = normal(i); left.append((x + nx * hw, y + ny * hw)); right.append((x - nx * hw, y - ny * hw))
     for i in range(len(RIVER) - 1):
-        z = 0.2   # above the 0.15 m pavements so blocks never cover the water
+        z = 0.3   # well above the 0.15 m pavements so the two never flicker
         quad = [(*right[i], z), (*right[i + 1], z), (*left[i + 1], z), (*left[i], z)]
         r.face(quad, [(v[0] / 10, v[1] / 10) for v in quad], M_water)
         for side in (left, right):
@@ -1275,7 +1275,7 @@ build_river(None)
 # dark backdrop ground so the map edge doesn't float
 bg = MB("Ground_Outskirts")
 x0, y0 = W(-200, -150); x1, y1 = W(2200, 1500)
-bg.face([(x0, y1, -0.05), (x1, y1, -0.05), (x1, y0, -0.05), (x0, y0, -0.05)],
+bg.face([(x0, y1, -0.5), (x1, y1, -0.5), (x1, y0, -0.5), (x0, y0, -0.5)],
         [(x0 / 8, y1 / 8), (x1 / 8, y1 / 8), (x1 / 8, y0 / 8), (x0 / 8, y0 / 8)], M_grass)
 bg.finish(ROOT_COLL)
 
