@@ -9,12 +9,14 @@ Textures are tiny (8–128 px) and imported with nearest filtering
 |---|---|
 | `build_building.py` | `assets/models/buildings/arcade_building.glb` + `assets/models/source/arcade_building.blend` |
 | `build_npc.py` | `assets/models/characters/npc_mika.glb` (rigged, `Idle` animation) + `.blend` |
+| `build_city_map.py` | `assets/models/city/city_map.glb` + `assets/models/source/city_map.blend`: all 10 districts from `references/city/` (map-export.png layout, river + 5 bridges). One `Ground_*`, `Buildings_*`, `Props_*` mesh and a `Zone_*` empty per district |
 
 Run with Blender (needs Pillow and numpy in Blender's Python, or the `bpy` pip module):
 
 ```
 blender --background --python tools/blender/build_building.py
 blender --background --python tools/blender/build_npc.py
+blender --background --python tools/blender/build_city_map.py
 ```
 
 Running a script overwrites the `.blend` and `.glb`, so hand edits made in the
