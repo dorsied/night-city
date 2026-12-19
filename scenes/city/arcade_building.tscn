@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/buildings/arcade_building.glb" id="model"]
+
+[sub_resource type="BoxShape3D" id="Shape_main"]
+size = Vector3(12, 14.5, 14)
+
+[sub_resource type="BoxShape3D" id="Shape_escape"]
+size = Vector3(1.6, 10, 3.8)
+
+[node name="ArcadeBuilding" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.25, 0)
+shape = SubResource("Shape_main")
+
+[node name="FireEscape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.75, 8, -1.6)
+shape = SubResource("Shape_escape")
