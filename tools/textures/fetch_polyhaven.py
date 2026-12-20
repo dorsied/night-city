@@ -24,6 +24,11 @@ SETS = {
     "concrete": "concrete_floor_02",
     "grass": "leafy_grass",
     "roof_gravel": "gravel_concrete",
+    # facades
+    "plaster": "painted_plaster_wall",
+    "brick": "brick_wall_02",
+    "concrete_panels": "concrete_panels",
+    "concrete_wall": "concrete_slab_wall_02",
 }
 MAPS = {"albedo": ("Diffuse", "2k"), "normal": ("nor_gl", "2k"), "arm": ("arm", "1k")}
 

@@ -9,3 +9,7 @@ From Poly Haven (https://polyhaven.com), CC0 public domain.
 - `concrete/`: [concrete_floor_02](https://polyhaven.com/a/concrete_floor_02)
 - `grass/`: [leafy_grass](https://polyhaven.com/a/leafy_grass)
 - `roof_gravel/`: [gravel_concrete](https://polyhaven.com/a/gravel_concrete)
+- `plaster/`: [painted_plaster_wall](https://polyhaven.com/a/painted_plaster_wall)
+- `brick/`: [brick_wall_02](https://polyhaven.com/a/brick_wall_02)
+- `concrete_panels/`: [concrete_panels](https://polyhaven.com/a/concrete_panels)
+- `concrete_wall/`: [concrete_slab_wall_02](https://polyhaven.com/a/concrete_slab_wall_02)

@@ -11,6 +11,19 @@ extends Node3D
 const PBR := "res://assets/textures/pbr/"
 const MACRO := "res://assets/textures/ground/macro.png"
 const SHADER := preload("res://assets/shaders/ground.gdshader")
+const FACADE := preload("res://assets/shaders/facade.gdshader")
+
+## Facade materials, matched by name prefix/pattern -> wall texture set.
+## Checked in order; the first match wins.
+const FACADES := [
+	["RB_Brick", &"brick"], ["KG_Tower_", &"brick"],
+	["BS_Skin", &"concrete_panels"], ["_Office_", &"concrete_panels"],
+	["RB_Concrete", &"concrete_wall"], ["BS_Concrete", &"concrete_wall"], ["NO_Concrete", &"concrete_wall"],
+	["ST_Ruin_", &"concrete_wall"], ["ST_Slab", &"concrete_wall"], ["BS_Chimney", &"brick"],
+	["_Facade", &"plaster"], ["_HallFacade", &"plaster"], ["TC_Cornice", &"plaster"],
+	["WH_Villa_", &"plaster"], ["WH_Wall", &"plaster"], ["LS_Balcony", &"concrete_wall"],
+	["_Shop", &"plaster"],
+]
 
 ## Blender material name -> [texture set, tile metres, puddles, tint amount]
 const KINDS := {
@@ -29,6 +42,8 @@ const KINDS := {
 }
 
 var _cache := {}   # original material -> ShaderMaterial
+var _means := {}   # texture set -> mean linear luminance of its albedo
+var _white: Texture2D
 
 
 func _ready() -> void:
@@ -39,11 +54,17 @@ func _ready() -> void:
 			continue
 		for i in m.mesh.get_surface_count():
 			var src := m.mesh.surface_get_material(i)
-			if src == null or not KINDS.has(StringName(src.resource_name)):
+			if src == null:
 				continue
 			if not _cache.has(src):
-				_cache[src] = _make(src, KINDS[StringName(src.resource_name)], macro)
-			m.set_surface_override_material(i, _cache[src])
+				var n := StringName(src.resource_name)
+				if KINDS.has(n):
+					_cache[src] = _make(src, KINDS[n], macro)
+				else:
+					var wall := _facade_set(src)
+					_cache[src] = _make_facade(src as BaseMaterial3D, wall) if wall != &"" else null
+			if _cache[src]:
+				m.set_surface_override_material(i, _cache[src])
 
 
 func _make(src: Material, spec: Array, macro: Texture2D) -> ShaderMaterial:
@@ -59,6 +80,84 @@ func _make(src: Material, spec: Array, macro: Texture2D) -> ShaderMaterial:
 	sm.set_shader_parameter("puddles", spec[2])
 	sm.set_shader_parameter("tint_amount", spec[3])
 	return sm
+
+
+func _facade_set(src: Material) -> StringName:
+	if not (src is BaseMaterial3D) or (src as BaseMaterial3D).albedo_texture == null:
+		return &""
+	for f in FACADES:
+		if src.resource_name.contains(f[0]):
+			return f[1]
+	return &""
+
+
+func _make_facade(src: BaseMaterial3D, wall: StringName) -> ShaderMaterial:
+	var dir: String = PBR + String(wall) + "/"
+	var sm := ShaderMaterial.new()
+	sm.shader = FACADE
+	sm.set_shader_parameter("layout_tex", src.albedo_texture)
+	sm.set_shader_parameter("albedo_tex", load(dir + "albedo.jpg"))
+	sm.set_shader_parameter("normal_tex", load(dir + "normal.jpg"))
+	sm.set_shader_parameter("arm_tex", load(dir + "arm.jpg"))
+	sm.set_shader_parameter("albedo_mean", _mean_lum(wall, dir + "albedo.jpg"))
+	sm.set_shader_parameter("wall_color", _wall_color(src.albedo_texture) * src.albedo_color)
+	sm.set_shader_parameter("tile_m", 2.5 if wall == &"brick" else 3.0)
+	if src.emission_enabled:
+		if _white == null:
+			var img := Image.create(1, 1, false, Image.FORMAT_RGB8)
+			img.fill(Color.WHITE)
+			_white = ImageTexture.create_from_image(img)
+		sm.set_shader_parameter("emission_tex", src.emission_texture if src.emission_texture else _white)
+		sm.set_shader_parameter("emission_color", src.emission)
+		sm.set_shader_parameter("emission_energy", src.emission_energy_multiplier)
+	return sm
+
+
+## The wall colour of a facade texture: its most common colour (windows,
+## bands and trims are smaller areas).
+func _wall_color(tex: Texture2D) -> Color:
+	var img := _plain_image(tex)
+	if img == null:
+		return Color(0.6, 0.6, 0.6)
+	img.resize(48, 48, Image.INTERPOLATE_NEAREST)
+	var counts := {}
+	var sums := {}
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			var key := Vector3i(int(c.r * 15.0), int(c.g * 15.0), int(c.b * 15.0))
+			counts[key] = counts.get(key, 0) + 1
+			sums[key] = sums.get(key, Color(0, 0, 0, 0)) + c
+	var best: Vector3i = counts.keys()[0]
+	for k in counts:
+		if counts[k] > counts[best]:
+			best = k
+	var avg: Color = sums[best] / float(counts[best])
+	avg.a = 1.0
+	return avg
+
+
+func _mean_lum(set_name: StringName, path: String) -> float:
+	if not _means.has(set_name):
+		var img := _plain_image(load(path))
+		var c := Color(0.35, 0.35, 0.35)
+		if img:
+			while img.get_width() > 1 or img.get_height() > 1:
+				img.resize(maxi(img.get_width() / 2, 1), maxi(img.get_height() / 2, 1), Image.INTERPOLATE_BILINEAR)
+			c = img.get_pixel(0, 0).srgb_to_linear()
+		_means[set_name] = maxf(c.get_luminance(), 0.02)
+	return _means[set_name]
+
+
+func _plain_image(tex: Texture2D) -> Image:
+	var img := tex.get_image() if tex else null
+	if img == null:
+		return null
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.clear_mipmaps()
+	return img
 
 
 ## Average colour of the original material (texture x albedo colour), a bit
