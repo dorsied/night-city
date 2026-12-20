@@ -3,6 +3,8 @@ Shared helpers come from city/core.py; see its docstring for the rules."""
 import math
 import numpy as np
 from city.core import *
+from city import kit
+from city.districts.bullshit import tex_mat, flat_mat, rng_for, wbox, cube, bar, fill_wall, glass, disc_down
 
 # =====================================================================================
 # NATURE: forest floor rising into a mountain (bottom-left), deck on the peak.
@@ -112,9 +114,9 @@ def build():
         return h + (zr - h) * w
 
     # --- terrain: flat strip polygon + clipped grid ----------------------------------------
-    rock = mat("NA_Rock", plain("tx_rock", mix(LAV, (70, 66, 80), 0.6), 30, "h", step=5))
+    rock = mat("NA_Rock", plain("tx_rock", (84, 80, 82), 30, "h", step=5))          # darker: no pale/white slopes
     snow = mat("NA_Snow", plain("tx_snow", mix(LAV, (245, 245, 255), 0.6), 16))
-    scree = mat("NA_Scree", plain("tx_scree", mix(LAV, (84, 82, 78), 0.7), 34, speck=((150, 146, 150), 0.1)))
+    scree = mat("NA_ScreeRock", plain("tx_scree", (88, 84, 76), 34, speck=((120, 116, 110), 0.1)))
     forest_floor = mat("NA_ForestFloor", plain("tx_forestfloor", mix(GRASS, DEEP, 0.35), 26,
                                                speck=(mix(GRASS, (90, 70, 50), 0.5), 0.08)))
     planes = [((-(P[(i + 1) % len(P)][1] - P[i][1]), P[(i + 1) % len(P)][0] - P[i][0]), P[i]) for i in range(len(P))]
@@ -136,7 +138,7 @@ def build():
         nx_, ny_, nz_ = uy_ * vz_ - uz_ * vy_, uz_ * vx_ - ux_ * vz_, ux_ * vy_ - uy_ * vx_
         slope = abs(nz_) / math.sqrt(nx_ ** 2 + ny_ ** 2 + nz_ ** 2)
         hz = (az + bz + cz) / 3
-        m = snow if hz > 66 and slope > 0.75 else rock if slope < 0.6 else scree if hz > 30 else forest_floor
+        m = forest_floor if hz > 66 and slope > 0.75 else rock if slope < 0.6 else scree if hz > 52 else forest_floor   # summit meadow, no white snow cap
         if slope < 0.75:   # steep: project along the contour so the rock texture isn't streaked
             hl = math.hypot(nx_, ny_); tx_, ty_ = -ny_ / hl, nx_ / hl
             uv = [((q[0] * tx_ + q[1] * ty_) / 8, q[2] / 8) for q in t3]
@@ -195,6 +197,15 @@ def build():
     road_m = mat("NA_Road", to_image("tx_na_road", u8(road_tx)))
     sod = (255, 176, 90)
     lampm = mat("NA_Lamp", color=sod, emit_color=sod, emit=3.0)
+    NM = dict(rail=tex_mat("NA_RailMetal", (70, 72, 78), rough=0.45, metal=0.6),
+              guard=tex_mat("NA_GuardRailMetal", (168, 170, 172), rough=0.4, metal=0.7),
+              post=tex_mat("NA_PostMetal", (60, 62, 66), rough=0.5, metal=0.5),
+              wood=tex_mat("NA_CabinWood", (112, 80, 56)), plank=tex_mat("NA_PlankWood", (138, 104, 72)),
+              shingle=tex_mat("NA_RoofSlate", (58, 62, 70)),
+              stone=tex_mat("NA_PlinthStone", (110, 108, 104)),
+              paint=flat_mat("NA_LinePaint", (214, 212, 200)),
+              warm=flat_mat("NA_WarmLight", (255, 196, 130), emit=2.5),
+              red=flat_mat("NA_AviationLight", (255, 60, 50), emit=4.0))
     rd = []; acc = 0.0; last_lamp = -30.0
     sample = [0.0]
     while sample[-1] < total - 1: sample.append(min(total, sample[-1] + 4.0))
@@ -216,8 +227,13 @@ def build():
             zl = ground_z(lx, ly)
             if ground_z(x - nx_ * (hw + 0.8), y - ny_ * (hw + 0.8)) < zl:
                 lx, ly = x - nx_ * (hw + 0.8), y - ny_ * (hw + 0.8); zl = ground_z(lx, ly)
-            p.box(lx, ly, zl - 0.3, 0.2, 0.2, 6.3, 0, M_metal, top=False, us=1, vs=1)
-            p.box(lx, ly, zl + 6.0, 0.6, 0.6, 0.3, 0, lampm)
+            la = math.atan2(y - ly, x - lx)        # arm reaches over the road
+            bar(p, (lx, ly, zl - 0.3), (lx, ly, zl + 6.4), 0.09, NM["rail"], segs=6)
+            cube(p, lx, ly, zl - 0.3, 0.34, 0.34, 0.8, la, NM["post"])
+            hx, hy = rot(lx, ly, la, 1.3, 0)
+            bar(p, (lx, ly, zl + 6.1), (hx, hy, zl + 6.4), 0.05, NM["rail"])
+            cube(p, hx, hy, zl + 6.3, 0.7, 0.32, 0.2, la, NM["rail"], bottom=True)
+            cube(p, hx, hy, zl + 6.22, 0.55, 0.24, 0.08, la, lampm, top=False, bottom=True)
     zr_ = [q[2] for q in rd]   # lift single dips so the ribbon runs smoothly
     zr_ = [max(zr_[i], (zr_[max(0, i - 1)] + zr_[min(len(zr_) - 1, i + 1)]) / 2) for i in range(len(zr_))]
     rd = [(q[0], q[1], z_, q[3]) for q, z_ in zip(rd, zr_)]
@@ -227,6 +243,26 @@ def build():
         for (e0, e1) in ((r0, r1), (l1, l0)):
             za, zb = (z0, z1) if e0 is r0 else (z1, z0)
             p.face([(*e0, za - 1.6), (*e1, zb - 1.6), (*e1, zb), (*e0, za)], [(0, 0), (0.5, 0), (0.5, 0.2), (0, 0.2)], M_stone)
+
+    # --- guard rail on the downhill side wherever the slope drops away (W-beam on posts) ------
+    hw = ROAD_W / 2
+    def out_drop(q, o):
+        (l, r_, z, _) = q
+        e = (l, r_)[o]; f = (r_, l)[o]
+        dx_, dy_ = e[0] - f[0], e[1] - f[1]; dl = math.hypot(dx_, dy_)
+        px_, py_ = e[0] + dx_ / dl * 2.0, e[1] + dy_ / dl * 2.0
+        return z - ground_z(px_, py_), (e[0] + dx_ / dl * 0.35, e[1] + dy_ / dl * 0.35)
+    for side in (0, 1):
+        on = [out_drop(q, side)[0] > 1.2 for q in rd]
+        for k_ in range(1, len(rd) - 2):
+            if not (on[k_] and on[k_ + 1]) or rd[k_][3] < 12: continue
+            (_, q0), (_, q1) = out_drop(rd[k_], side), out_drop(rd[k_ + 1], side)
+            z0, z1 = rd[k_][2], rd[k_ + 1][2]
+            bar(p, (*q0, z0 - 0.6), (*q0, z0 + 0.7), 0.06, NM["post"], segs=4)
+            if not on[k_ + 2]: bar(p, (*q1, z1 - 0.6), (*q1, z1 + 0.7), 0.06, NM["post"], segs=4)
+            f_ = [(*q0, z0 + 0.4), (*q1, z1 + 0.4), (*q1, z1 + 0.72), (*q0, z0 + 0.72)]   # beam, both faces
+            p.face(f_, [(0, 0), (4, 0), (4, 0.3), (0, 0.3)], NM["guard"])
+            p.face(f_[::-1], [(0, 0), (4, 0), (4, 0.3), (0, 0.3)], NM["guard"])
 
     # --- boulders on the slopes (keep off the road and the summit) ---------------------------
     placed = 0; tries = 0
@@ -247,24 +283,116 @@ def build():
     x, y = PEAK; hz = top
     ux_, uy_ = float(u[0]), float(u[1]); ang = math.atan2(uy_, ux_)
     pk = np.zeros((16, 32, 3)); pk[:] = mix(ASPHALT, (90, 90, 96), 0.25); pk += (R.random((16, 32, 1)) - 0.5) * 10
-    pk[1:7, ::4] = (210, 210, 200); pk[9:15, ::4] = (210, 210, 200)
-    park = mat("NA_Parking", to_image("tx_na_parking", u8(pk)))
     cpx, cpy = x + ux_ * 21.0, y + uy_ * 21.0
     cw, cd = 10.0, 22.0   # local x along u (radial), local y across
     corners = [rot(cpx, cpy, ang, du, dv) for du, dv in ((-cw / 2, -cd / 2), (cw / 2, -cd / 2), (cw / 2, cd / 2), (-cw / 2, cd / 2))]
-    p.face([(*q, hz + 0.45) for q in corners], [(0, 0), (0, 1), (1.4, 1), (1.4, 0)], park)
+    p.face([(*q, hz + 0.45) for q in corners], [(0, 0), (0, 1), (1.4, 1), (1.4, 0)], road_m)
+    for i_ in range(4):   # kerb faces down into the ground
+        q0, q1 = corners[i_], corners[(i_ + 1) % 4]
+        p.face([(*q0, hz - 2.0), (*q1, hz - 2.0), (*q1, hz + 0.45), (*q0, hz + 0.45)], [(0, 0), (1, 0), (1, 1), (0, 1)], NM["stone"])
+    for j in range(8):    # bays: painted lines (raised strips) + concrete wheel stops
+        dv = -cd / 2 + 1.5 + j * 2.7
+        q = [rot(cpx, cpy, ang, du, dv) for du in (-cw / 2 + 0.3, -0.6)]
+        cube(p, (q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2, hz + 0.45, cw / 2 - 0.3, 0.12, 0.015, ang, NM["paint"])
+        if j < 7:
+            cube(p, *rot(cpx, cpy, ang, -cw / 2 + 0.8, dv + 1.35), hz + 0.45, 0.2, 1.6, 0.14, ang, NM["stone"])
+    # kiosk: timber walls with a lit serving hatch, door, pitched slate roof with eaves
     kx, ky = rot(x, y, ang, 12, -18)
-    p.box(kx, ky, hz, 6, 4, 3.0, ang, mat("NA_Kiosk", plain("tx_na_kiosk", (120, 112, 104), 12, "h", step=6)), top=False, us=6, vs=3)
-    p.box(kx, ky, hz + 3.0, 7.2, 5.2, 0.4, ang, M_roof)
-    p.box(*rot(kx, ky, ang, 0, -2.05), hz + 0.8, 3.0, 0.1, 1.4, ang, M_neon["warm"])     # lit counter
+    kr = rng_for(kx, ky)
+    kloc = [(-3, -2), (3, -2), (3, 2), (-3, 2)]
+    KC = [rot(kx, ky, ang, a_, b_) for a_, b_ in kloc]
+    kw = [kit.Wall(p, KC[i_], KC[(i_ + 1) % 4], hz) for i_ in range(4)]
+    cube(p, kx, ky, hz - 0.6, 6.3, 4.3, 0.8, ang, NM["stone"])                         # stone plinth
+    z0k, z1k = hz + 0.2, hz + 3.0
+    ops = {0: [(1.2, 4.8, z0k + 0.95, z0k + 2.15)], 1: [(1.2, 2.2, z0k, z0k + 2.1)], 2: [], 3: [(1.2, 2.8, z0k + 1.0, z0k + 2.0)]}
+    for i_, wl in enumerate(kw):
+        fill_wall(wl, z0k, z1k, ops[i_], NM["wood"])
+        for e in np.arange(0.5, wl.L, 1.0):   # vertical battens
+            if any(o[0] - 0.1 < e < o[1] + 0.1 for o in ops[i_]): continue
+            wbox(wl, e - 0.04, e + 0.04, z0k, z1k, 0.0, 0.05, NM["plank"], top=False)
+    s0_, s1_, a0_, a1_ = ops[0][0]
+    kw[0].reveal(s0_, s1_, a0_, a1_, 0.3, NM["plank"])
+    kw[0].quad(s0_, s1_, a0_, a1_, kit.shop_glass_mat((255, 200, 140)), depth=-0.3,
+               col=(0.4, 1.0, 0.0, 1.0), uv01=True)
+    wbox(kw[0], s0_ - 0.2, s1_ + 0.2, a0_ - 0.1, a0_, 0.0, 0.45, NM["plank"], bottom=True)       # counter
+    wbox(kw[0], s0_ - 0.2, s1_ + 0.2, a1_ + 0.05, a1_ + 0.12, 0.0, 0.9, NM["rail"], bottom=True)  # hatch flap
+    wbox(kw[0], s0_ + 0.3, s1_ - 0.3, a1_ + 0.12, a1_ + 0.55, 0.0, 0.08, NM["warm"])              # lit sign board
+    kw[1].reveal(*ops[1][0], 0.15, NM["plank"]); kw[1].quad(*ops[1][0], kit.door_mat(), depth=-0.15)
+    kw[3].reveal(*ops[3][0], 0.15, NM["plank"]); glass(kw[3], *ops[3][0], 0.15, kr, lit=1.0)
+    # pitched roof, ridge along the long side, overhang with underside and fascia
+    ov, rh, t_ = 0.6, 1.3, 0.15
+    Q = lambda a_, b_, z_: (*rot(kx, ky, ang, a_, b_), z_)
+    for sg in (-1, 1):
+        ze = z1k - ov * rh / 2.0
+        rf = [Q(-3 - ov, sg * (2 + ov), ze + t_), Q(3 + ov, sg * (2 + ov), ze + t_), Q(3 + ov, 0, z1k + rh + t_), Q(-3 - ov, 0, z1k + rh + t_)]
+        bot = [(*q[:2], q[2] - t_) for q in rf]
+        top_o = rf if sg < 0 else rf[::-1]
+        p.face(top_o, [(0, 0)] * 4, NM["shingle"]); p.face(bot[::-1] if sg < 0 else bot, [(0, 0)] * 4, NM["plank"])
+        e = [bot[0], bot[1], rf[1], rf[0]]
+        p.face(e if sg < 0 else e[::-1], [(0, 0)] * 4, NM["plank"])
+        for xe, pick in ((-3 - ov, (3, 0)), (3 + ov, (2, 1))):
+            f_ = [bot[pick[0]], bot[pick[1]], rf[pick[1]], rf[pick[0]]]
+            p.face(f_ if (sg < 0) == (xe < 0) else f_[::-1], [(0, 0)] * 4, NM["plank"])
+    for xe, flip in ((-3, True), (3, False)):   # gable triangles
+        tri = [Q(xe, -2, z1k), Q(xe, 2, z1k), Q(xe, 0, z1k + rh)]
+        p.face(tri[::-1] if flip else tri, [(0, 0), (4, 0), (2, rh)], NM["wood"])
+    # picnic shelter beside the car park
+    sx, sy = rot(x, y, ang, 6, 20)
+    for du in (-2.2, 2.2):
+        for dv in (-1.6, 1.6):
+            cube(p, *rot(sx, sy, ang, du, dv), hz, 0.2, 0.2, 2.6, ang, NM["wood"])
+    cube(p, sx, sy, hz + 2.6, 5.6, 5.6, 0.12, ang, NM["plank"], bottom=True)
+    p.cyl(sx, sy, hz + 2.72, 2.8 * math.sqrt(2), 1.2, NM["shingle"], segs=4, r_top=0.05, phase=math.pi / 4 + ang)
+    cube(p, sx, sy, hz + 0.75, 3.2, 0.9, 0.06, ang, NM["plank"], bottom=True)
+    cube(p, sx, sy, hz, 0.3, 0.3, 0.75, ang, NM["post"], top=False)
+    for dv in (-1.0, 1.0):
+        cube(p, *rot(sx, sy, ang, 0, dv), hz + 0.45, 3.2, 0.35, 0.05, ang, NM["plank"], bottom=True)
+        for du in (-1.3, 1.3):
+            cube(p, *rot(sx, sy, ang, du, dv), hz, 0.1, 0.3, 0.45, ang, NM["post"], top=False)
+    # observation deck: stone drum, timber floor, steel railing, floor lights, viewers
     deck = mat("NA_Deck", plain("tx_deck", (92, 88, 96), 12, "hv", step=8))
-    p.cyl(x, y, hz - 2.0, 15, 2.6, deck, segs=12)
-    p.cyl(x, y, hz + 0.6, 14.8, 1.1, mat("NA_Rail", color=(40, 40, 48), rough=0.3, metal=0.6), segs=12, cap=False)
-    p.cyl(x, y, hz + 0.6, 14.6, 0.06, M_neon["warm"], segs=12, cap=False)          # floor lights along the rail
+    p.cyl(x, y, hz - 2.0, 15.3, 2.2, NM["stone"], segs=24, cap=False)
+    p.cyl(x, y, hz + 0.2, 15, 0.4, deck, segs=24)
+    p.cyl(x, y, hz + 0.2, 15.3, 0.4, NM["rail"], segs=24, r_top=15.3, cap=False)            # edge band
+    ring = [(x + 14.8 * math.cos(t), y + 14.8 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 25)]
+    for q0, q1 in zip(ring, ring[1:]):
+        bar(p, (*q0, hz + 0.6), (*q0, hz + 1.7), 0.05, NM["rail"], segs=4)
+        bar(p, (*q0, hz + 1.7), (*q1, hz + 1.7), 0.06, NM["rail"], segs=6)
+        bar(p, (*q0, hz + 1.1), (*q1, hz + 1.1), 0.025, NM["rail"], segs=4)
+        bar(p, (*q0, hz + 0.75), (*q1, hz + 0.75), 0.025, NM["rail"], segs=4)
+    p.cyl(x, y, hz + 0.6, 14.5, 0.06, M_neon["warm"], segs=24, cap=False)          # floor lights along the rail
+    for t in (ang + 2.2, ang + 3.1, ang + 4.0):                                    # coin binoculars
+        bx, by = x + 13.6 * math.cos(t), y + 13.6 * math.sin(t)
+        bar(p, (bx, by, hz + 0.6), (bx, by, hz + 1.3), 0.07, NM["rail"], segs=6)
+        cube(p, bx, by, hz + 1.3, 0.35, 0.55, 0.3, t, NM["guard"], bottom=True)
+    for t in (ang + 1.2, ang + 5.1):                                                # benches facing out
+        bx, by = x + 11.0 * math.cos(t), y + 11.0 * math.sin(t)
+        cube(p, bx, by, hz + 0.6, 2.0, 0.5, 0.45, t + math.pi / 2, NM["plank"])
     for k_, r in enumerate((9.0, 8.0, 7.0)):     # three lit steps up to the sculpture plinth
         z0 = hz + 0.6 + k_ * 0.3
-        p.cyl(x, y, z0, r, 0.3, deck, segs=10)
-        p.cyl(x, y, z0 + 0.22, r + 0.02, 0.05, M_neon["warm"], segs=10, cap=False)
+        p.cyl(x, y, z0, r, 0.3, NM["stone"], segs=20)
+        p.cyl(x, y, z0 + 0.22, r + 0.02, 0.05, M_neon["warm"], segs=20, cap=False)
+    # radio mast on the plateau edge: lattice, platforms, dishes, red lights
+    mx, my = rot(x, y, ang, -18, 12)
+    MH, mw = 42.0, 1.4
+    cube(p, mx, my, hz - 0.5, 3.0, 3.0, 1.0, ang, NM["stone"])
+    MC = [rot(mx, my, ang, a_, b_) for a_, b_ in ((-mw / 2, -mw / 2), (mw / 2, -mw / 2), (mw / 2, mw / 2), (-mw / 2, mw / 2))]
+    for q in MC:
+        bar(p, (*q, hz + 0.5), (*q, hz + MH), 0.07, NM["guard"])
+    for zz in np.arange(hz + 0.5, hz + MH - 1, 2.0):
+        for i_ in range(4):
+            q0, q1 = MC[i_], MC[(i_ + 1) % 4]
+            bar(p, (*q0, zz), (*q1, zz + 2.0), 0.03, NM["guard"], segs=3)
+            bar(p, (*q0, zz), (*q1, zz), 0.03, NM["guard"], segs=3)
+    for zz in (hz + 18, hz + 32):
+        cube(p, mx, my, zz, 2.6, 2.6, 0.12, ang, NM["post"], bottom=True)
+        for k_ in range(3):
+            t = ang + k_ * 2.1
+            dx_, dy_ = mx + 1.5 * math.cos(t), my + 1.5 * math.sin(t)
+            cube(p, dx_, dy_, zz + 0.6, 0.15, 1.1, 1.1, t, NM["guard"], bottom=True)
+    bar(p, (mx, my, hz + MH), (mx, my, hz + MH + 6), 0.06, NM["guard"])
+    for zz in (hz + 20, hz + MH, hz + MH + 6):
+        cube(p, mx, my, zz, 0.35, 0.35, 0.35, 0, NM["red"])
     zt_ = hz + 1.5
     light = mat("NA_Sculpture", color=(235, 242, 255), emit_color=(225, 236, 255), emit=4.0)
     apex = (x, y, zt_ + 9.0)

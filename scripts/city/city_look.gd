@@ -145,9 +145,11 @@ func _make_generic(src: Material, macro: Texture2D) -> Material:
 	if not (src is BaseMaterial3D):
 		return null
 	var bm := src as BaseMaterial3D
-	if bm.albedo_texture == null or bm.emission_enabled:
+	if bm.emission_enabled or bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 		return null
-	var pick := "concrete_wall"
+	# textured materials fall back to concrete; plain-colour ones (props,
+	# signs, trims) only get a PBR set when their name says what they are
+	var pick := "concrete_wall" if bm.albedo_texture else ""
 	for g in GENERIC:
 		if src.resource_name.contains(g[0]):
 			pick = g[1]
@@ -161,7 +163,10 @@ func _make_generic(src: Material, macro: Texture2D) -> Material:
 	sm.set_shader_parameter("normal_tex", load(dir + "normal.jpg"))
 	sm.set_shader_parameter("arm_tex", load(dir + "arm.jpg"))
 	sm.set_shader_parameter("macro_tex", macro)
-	sm.set_shader_parameter("tint", _tint(src))
+	var tint := _tint(src)
+	if bm.albedo_texture == null:
+		tint *= 0.78   # plain Blender colours are daylight-bright, like the kit walls
+	sm.set_shader_parameter("tint", tint)
 	sm.set_shader_parameter("recolor", 1.0)
 	sm.set_shader_parameter("albedo_mean", _mean_lum(StringName(pick), dir + "albedo.jpg"))
 	sm.set_shader_parameter("tile_m", 2.0)

@@ -1,4 +1,4 @@
-// Night sky over the city: deep blue zenith, a warm pink/amber light-pollution
+// Night sky over the city: deep blue zenith, a warm mauve/amber light-pollution
 // glow at the horizon, stars, the moon (from the MoonLight direction) with a
 // halo, and soft clouds lit from below by the city. No TIME, so Godot only
 // re-renders the sky radiance when something changes: costs one pass over the
@@ -6,13 +6,13 @@
 shader_type sky;
 render_mode use_half_res_pass;
 
-uniform vec3 zenith : source_color = vec3(0.02, 0.022, 0.065);
-uniform vec3 mid : source_color = vec3(0.09, 0.055, 0.15);
-uniform vec3 horizon : source_color = vec3(0.36, 0.16, 0.30);   // city glow, pink-plum
-uniform vec3 glow_warm : source_color = vec3(0.42, 0.22, 0.16);  // amber low on the horizon
-uniform vec3 cloud_lit : source_color = vec3(0.34, 0.17, 0.30);
-uniform vec3 cloud_dark : source_color = vec3(0.07, 0.05, 0.12);
-uniform vec3 moon_color : source_color = vec3(0.92, 0.94, 1.0);
+uniform vec3 zenith : source_color = vec3(0.012, 0.02, 0.055);
+uniform vec3 mid : source_color = vec3(0.045, 0.06, 0.13);
+uniform vec3 horizon : source_color = vec3(0.24, 0.17, 0.22);   // city glow, dusky mauve
+uniform vec3 glow_warm : source_color = vec3(0.40, 0.23, 0.12);  // sodium amber low on the horizon
+uniform vec3 cloud_lit : source_color = vec3(0.26, 0.18, 0.20);
+uniform vec3 cloud_dark : source_color = vec3(0.04, 0.05, 0.10);
+uniform vec3 moon_color : source_color = vec3(0.9, 0.94, 1.0);
 uniform float moon_size = 0.018;
 uniform float star_density : hint_range(0.0, 1.0) = 0.08;   // city sky: few stars
 uniform float cloud_cover : hint_range(0.0, 1.0) = 0.6;
@@ -58,8 +58,9 @@ void sky() {
 	}
 
 	if (AT_CUBEMAP_PASS) {
-		// radiance for ambient light: gradient only
-		COLOR = col;
+		// radiance for ambient light and fog aerial perspective: gradient
+		// only, cooled so the city's shadows read moonlit, not pink
+		COLOR = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(0.7, 0.85, 1.3), 0.4);
 	} else {
 		// stars, hidden by the horizon glow
 		vec3 sp = floor(d * 380.0);

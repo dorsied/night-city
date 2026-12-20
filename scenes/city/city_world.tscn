@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://scenes/city/city_districts.tscn" id="city"]
 [ext_resource type="Script" path="res://scripts/city/city_collision.gd" id="collision"]
 [ext_resource type="Script" path="res://scripts/city/city_look.gd" id="look"]
+[ext_resource type="Script" path="res://scripts/city/city_lights.gd" id="lights"]
 [ext_resource type="Script" path="res://scripts/community_spot.gd" id="spot"]
 [ext_resource type="PackedScene" path="res://scenes/npcs/npc_mika.tscn" id="mika"]
 
@@ -123,6 +124,10 @@ city = NodePath("../City")
 
 [node name="Look" type="Node3D" parent="." node_paths=PackedStringArray("city")]
 script = ExtResource("look")
+city = NodePath("../City")
+
+[node name="Lights" type="Node3D" parent="." node_paths=PackedStringArray("city")]
+script = ExtResource("lights")
 city = NodePath("../City")
 
 [node name="SafetyFloor" type="StaticBody3D" parent="."]

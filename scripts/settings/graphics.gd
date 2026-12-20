@@ -18,24 +18,31 @@ const NAMES := ["Low", "Medium", "High"]
 const PATH := "user://settings.cfg"
 
 ## Per preset. render_scale < 1 uses FSR 1 upscaling (cheap, sharp).
+## "lights" is the pool of shadowless lamp/shop OmniLights kept nearest the
+## camera by scripts/city/city_lights.gd (it reads these keys itself), fading
+## out from "light_fade" metres. Forward+ clusters them, so each costs only
+## the pixels it reaches. Volumetric fog (lamp halos) and SSIL are High only.
 const PRESETS := [
 	{   # LOW: for laptops / integrated GPUs
 		"fps": 60, "scale": 0.67, "msaa": Viewport.MSAA_DISABLED, "fxaa": true,
 		"ssao": false, "glow_levels": [0.0, 0.8, 1.0, 0.5, 0.0], "shadows": true,
 		"shadow_dist": 45.0, "soft_shadow": 0.0, "shadow_quality": RenderingServer.SHADOW_QUALITY_HARD,
 		"far": 380.0, "post": false, "aniso": 1,
+		"lights": 32, "light_fade": 40.0, "volumetric": false, "ssil": false,
 	},
 	{   # MEDIUM: default, 60 fps cap, everything that shows, at a fraction of the cost
 		"fps": 60, "scale": 0.85, "msaa": Viewport.MSAA_DISABLED, "fxaa": true,
 		"ssao": true, "ssao_half": true, "glow_levels": [0.0, 0.8, 1.0, 0.6, 0.0], "shadows": true,
 		"shadow_dist": 60.0, "soft_shadow": 0.0, "shadow_quality": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		"far": 520.0, "post": true, "aniso": 2,
+		"lights": 120, "light_fade": 65.0, "volumetric": false, "ssil": false,
 	},
 	{   # HIGH: the full look; fps 0 = only V-Sync caps it
 		"fps": 0, "scale": 1.0, "msaa": Viewport.MSAA_2X, "fxaa": true,
 		"ssao": true, "ssao_half": false, "glow_levels": [0.4, 0.8, 1.0, 0.6, 0.3], "shadows": true,
 		"shadow_dist": 90.0, "soft_shadow": 0.6, "shadow_quality": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
 		"far": 900.0, "post": true, "aniso": 3,
+		"lights": 300, "light_fade": 110.0, "volumetric": true, "ssil": true,
 	},
 ]
 
@@ -105,6 +112,10 @@ func _on_node_added(n: Node) -> void:
 	elif n is WorldEnvironment and (n as WorldEnvironment).environment:
 		var e := (n as WorldEnvironment).environment
 		e.ssao_enabled = p.ssao
+		e.ssil_enabled = p.ssil
+		e.volumetric_fog_enabled = p.volumetric
+		# depth haze always ends inside the far plane, so the cut never shows
+		e.fog_depth_end = minf(460.0, p.far - 20.0)
 		for i in 5:
 			e.set_glow_level(i, p.glow_levels[i])
 	elif n is DirectionalLight3D:

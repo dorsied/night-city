@@ -3,6 +3,7 @@ Shared helpers come from city/core.py; see its docstring for the rules."""
 import math
 import numpy as np
 from city.core import *
+from city import kit
 
 # =====================================================================================
 # STRANGE: nobody lives here. Gutted 5-storey deck-access blocks (starnge.jpg): bare
@@ -16,50 +17,141 @@ FH = 3.0
 NF = 5
 
 
+def slab(b, x, y, z, w, d, h, a, m, top=None, bottom=None):
+    """Box with a bottom face (floor plates, lintels: anything seen from below)."""
+    b.box(x, y, z, w, d, h, a, m, top=top, us=1, vs=1)
+    q = obb(x, y, a, w, d)[::-1]
+    b.face([(px, py, z) for px, py in q], [(px, py) for px, py in q], bottom or m)
+
+
+def plate(b, pts, t, m):
+    """Closed slab from a (roughly planar, CCW seen from its top side) quad, t metres thick."""
+    v1 = np.subtract(pts[1], pts[0]); v2 = np.subtract(pts[3], pts[0])
+    n = np.cross(v1, v2); n = n / np.linalg.norm(n) * t
+    top = [tuple(np.add(q, n / 2)) for q in pts]; bot = [tuple(np.subtract(q, n / 2)) for q in pts]
+    uv = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    b.face(top, uv, m); b.face(bot[::-1], uv, m)
+    for i in range(4):
+        j = (i + 1) % 4
+        b.face([bot[i], bot[j], top[j], top[i]], uv, m)
+
+
+def holed_wall(b, p, x, y, a, u0, u1, v, t, floors, M, m, broken=0.0):
+    """Wall with real empty window openings (gutted: no glass, sky shows through), one storey
+    at a time: spandrel, piers, lintel. `broken` = chance that a top-storey pier is snapped off."""
+    L = u1 - u0
+    n = max(1, int(round(L / 3.6))); bw = L / n; ow = min(1.5, bw * 0.45)
+    for f in range(floors):
+        z = f * FH; last = f == floors - 1
+        cx, cy = rot(x, y, a, (u0 + u1) / 2, v)
+        b.box(cx, cy, z, L, t, 0.9, a, m, top=M["rubble"], us=1, vs=1)                   # spandrel / sill
+        edges = [u0] + [e for k in range(n) for e in (u0 + (k + 0.5) * bw - ow / 2, u0 + (k + 0.5) * bw + ow / 2)] + [u1]
+        top_ok = True
+        for i in range(0, len(edges), 2):                                                 # piers
+            pu0, pu1 = edges[i], edges[i + 1]
+            ph = 1.5 if not (last and R.random() < broken) else R.uniform(0.3, 1.2)
+            if ph < 1.5: top_ok = False
+            px, py = rot(x, y, a, (pu0 + pu1) / 2, v)
+            b.box(px, py, z + 0.9, pu1 - pu0, t, ph, a, m, top=M["rubble"], us=1, vs=1)
+        if top_ok or not last:
+            slab(b, cx, cy, z + 2.4, L, t, FH - 2.4, a, m, top=M["rubble"])               # lintel band
+
+
+def rebar(p, x, y, a, u, v0, v1, z, M, sgn, k=5):
+    """Bent reinforcing bars sticking out of a broken slab edge at local u."""
+    for v in np.linspace(v0 + 0.4, v1 - 0.4, k):
+        q0 = (*rot(x, y, a, u, v), z)
+        q1 = (*rot(x, y, a, u + R.uniform(0.5, 1.3) * sgn, v + R.uniform(-0.3, 0.3)), z - R.uniform(0.2, 1.0))
+        p.tube(q0, q1, 0.03, M["rebar"], segs=3)
+
+
 def ruin(b, p, x, y, a, w, d, M):
-    """Gutted slab: cross walls + floor plates, one collapsed bay down to floor kc."""
+    """Gutted deck-access slab: holed back wall (empty openings), cross walls, floor plates with
+    undersides and broken gallery parapets, a collapsed bay with rubble and rebar, one intact
+    stair tower (facade kit) standing taller than the rest."""
     top = NF * FH
     cu = R.uniform(-w / 2 + 6, w / 2 - 12); cw = R.uniform(6, 11)   # collapse zone [cu, cu+cw]
     kc = int(R.integers(0, 3))
     inz = lambda u: cu <= u <= cu + cw
     m = M["ruin"]()
-    # what is left of the back wall: a few pieces of different height, gaps between
-    cuts = sorted([-w / 2, w / 2] + list(R.uniform(-w / 2 + 4, w / 2 - 4, int(R.integers(2, 4)))))
+    # back wall in pieces of different height; the collapse cuts it down to floor kc
+    cuts = sorted(set([-w / 2, w / 2, cu, cu + cw] + list(R.uniform(-w / 2 + 4, w / 2 - 4, int(R.integers(1, 3))))))
     for u0, u1 in zip(cuts[:-1], cuts[1:]):
-        if R.random() < 0.4: continue
-        h = kc * FH + 0.6 if inz((u0 + u1) / 2) else top - FH * int(R.choice([0, 1, 2]))
-        if h > 0.5:
-            bx, by = rot(x, y, a, (u0 + u1) / 2, d / 2 - 0.2)
-            b.box(bx, by, 0, u1 - u0, 0.4, h, a, m, top=M["rubble"], us=12, vs=12, u0=u0 / 12)
+        if u1 - u0 < 2.0: continue
+        fl = kc if inz((u0 + u1) / 2) else NF - int(R.choice([0, 0, 1, 2]))
+        if fl > 0 and R.random() > 0.15:
+            holed_wall(b, p, x, y, a, u0, u1, d / 2 - 0.25, 0.5, fl, M, m, broken=0.5)
     # cross walls (the "cells" of the deck-access block), end walls included
     n = max(3, int(w / 7.2))
     for k in range(n + 1):
         u = -w / 2 + 0.2 + k * (w - 0.4) / n
-        h = kc * FH + R.uniform(0, 1.5) if inz(u) else top - FH * int(R.integers(0, 2) if 0 < k < n else R.choice([0, 1, 2]))
+        h = kc * FH if inz(u) else top - FH * int(R.integers(0, 2) if 0 < k < n else R.choice([0, 1]))
         if h > 0.5:
-            bx, by = rot(x, y, a, u, 0)
-            b.box(bx, by, 0, 0.35 if 0 < k < n else 0.45, d, h, a, m, top=False, us=12, vs=12)
-    # floor plates; above the collapse they stop either side of it
+            bx, by = rot(x, y, a, u, -0.1)
+            b.box(bx, by, 0, 0.35 if 0 < k < n else 0.45, d - 0.7, h - 0.3, a, m, top=M["rubble"], us=1, vs=1)   # up to the plate underside
+    # floor plates (gallery deck in front); above the collapse they stop either side of it
+    roof_spans = []
     for k in range(1, NF + 1):
         z = k * FH - 0.3
         spans = [(-w / 2, w / 2)] if k <= kc else [(-w / 2, cu), (cu + cw, w / 2)]
         for u0, u1 in spans:
             if k == NF and R.random() < 0.5: u1 -= R.uniform(2, 6)   # roof partly gone too
+            if k == NF and u1 - u0 > 4: roof_spans.append((u0, u1))
             if u1 - u0 > 1.5:
-                px, py = rot(x, y, a, (u0 + u1) / 2, -0.3)
-                b.box(px, py, z, u1 - u0, d + 0.6, 0.3, a, M["slab"], top=M["rubble"], us=4, vs=1)
+                px, py = rot(x, y, a, (u0 + u1) / 2, -0.55)
+                slab(b, px, py, z, u1 - u0, d + 0.1, 0.3, a, M["slab"], top=M["slab"])
+                for (ue, sgn) in ((u0, -1), (u1, 1)):                  # rebar where the plate broke off
+                    if k > kc and abs(ue - (cu if sgn > 0 else cu + cw)) < 0.01:
+                        rebar(p, x, y, a, ue, -d / 2 - 0.6, d / 2 - 0.5, z + 0.15, M, sgn)
+                # gallery parapet on the deck edge, with gaps where it fell
+                for g0 in np.arange(u0, u1 - 0.5, 4.0):
+                    g1 = min(u1, g0 + 4.0)
+                    if R.random() < 0.3: continue
+                    gx, gy = rot(x, y, a, (g0 + g1) / 2, -d / 2 - 0.5)
+                    b.box(gx, gy, z + 0.3, g1 - g0 - 0.2, 0.15, 1.0 if R.random() > 0.25 else R.uniform(0.3, 0.7), a, M["slab"],
+                          top=M["rubble"], us=1, vs=1)
     # one plate hanging from the edge of the hole into it
     k = kc + 2
     if k <= NF:
         Pt = lambda u, v, z: (*rot(x, y, a, u, v), z)
-        b.face([Pt(cu, -d / 2, k * FH), Pt(cu, d / 2, k * FH), Pt(cu + cw * 0.8, d / 2, kc * FH + 0.5), Pt(cu + cw * 0.8, -d / 2, kc * FH + 0.5)],
-               [(0, 0), (1, 0), (1, 1), (0, 1)], M["slab"])
-    # rubble heap spilling out of the collapsed bay
+        plate(b, [Pt(cu + 0.2, -d / 2, k * FH - 0.15), Pt(cu + 0.2, d / 2 - 0.6, k * FH - 0.15),
+                  Pt(cu + cw * 0.8, d / 2 - 0.6, kc * FH + 0.6), Pt(cu + cw * 0.8, -d / 2, kc * FH + 0.6)][::-1], 0.3, M["slab"])
+    # rubble heap spilling out of the collapsed bay, slabs leaning on it
     hx, hy = rot(x, y, a, cu + cw / 2, -d / 2 + 1)
     p.box(hx, hy, 0, cw + 4, d * 0.8, R.uniform(1.6, 3.0), a, M["rubble"], inset=min(cw + 4, d * 0.8) / 2 - 0.8, us=4, vs=4)
-    for _ in range(4):
-        rx, ry = rot(x, y, a, R.uniform(-w / 2 - 3, w / 2 + 3), R.uniform(-d / 2 - 5, -d / 2 - 1))
-        s = R.uniform(0.6, 2.0); p.box(rx, ry, 0, s, s * 0.8, s * 0.5, R.uniform(0, 3), M["rubble"], top=M["rubble"])
+    for _ in range(2):
+        u = cu + R.uniform(0.5, cw - 2.5); Pt = lambda uu, vv, zz: (*rot(x, y, a, uu, vv), zz)
+        v0 = -d / 2 - R.uniform(2.5, 4.0)
+        plate(p, [Pt(u, v0, 0.2), Pt(u + 2.4, v0, 0.2), Pt(u + 2.4, v0 + 2.6, 2.2), Pt(u, v0 + 2.6, 2.2)], 0.25, M["slab"])
+    for _ in range(5):
+        rx, ry = rot(x, y, a, R.uniform(-w / 2 - 3, w / 2 + 3), R.uniform(-d / 2 - 5, -d / 2 - 1.5))
+        s = R.uniform(0.6, 2.0); p.box(rx, ry, 0, s, s * 0.8, s * 0.5, R.uniform(0, 3), M["rubble"], top=M["rubble"], us=1, vs=1)
+    # stair flights inside two cells (seen through the empty openings), a tree rooted on a high
+    # floor, loose cables dangling from the deck edges
+    walls_u = [-w / 2 + 0.2 + k * (w - 0.4) / n for k in range(n + 1)]
+    for _ in range(2):
+        u = R.uniform(-w / 2 + 2, w / 2 - 4)
+        if inz(u) or inz(u + 2.5) or any(u - 0.4 < wu < u + 3.0 for wu in walls_u): continue
+        for k in range(min(NF - 1, 3)):
+            Pt = lambda uu, vv, zz: (*rot(x, y, a, uu, vv), zz)
+            plate(b, [Pt(u, 0.2, k * FH), Pt(u + 2.6, 0.2, k * FH + FH), Pt(u + 2.6, 1.4, k * FH + FH), Pt(u, 1.4, k * FH)], 0.2, M["slab"])
+    for u0, u1 in roof_spans:   # a tree rooted on the roof
+        tx, ty = rot(x, y, a, R.uniform(u0 + 1.5, u1 - 1.5), -0.5)
+        tree_round(p, tx, ty, NF * FH, R.uniform(0.6, 0.9))
+    for _ in range(3):
+        u = R.uniform(-w / 2, w / 2); k = int(R.integers(1, NF))
+        if inz(u): continue
+        c0 = (*rot(x, y, a, u, -d / 2 - 0.55), k * FH - 0.3)
+        c1 = (*rot(x, y, a, u + R.uniform(-1.5, 1.5), -d / 2 - 0.9), k * FH - 0.3 - R.uniform(1.5, 4.0))
+        p.tube(c0, c1, 0.025, M["rebar"], segs=3)
+    # intact stair tower at one end, one storey taller than the block: the odd survivor
+    e = -1 if cu > 0 else 1
+    sx, sy = rot(x, y, a, e * (w / 2 + 2.3), 0.0)
+    b.box(sx, sy, 0, 4.2, 5.4, top + FH, a, M["stair"], top=False)
+    slab(b, sx, sy, top + FH, 4.8, 6.0, 0.4, a, M["slab"], top=M["rubble"])
+    mx, my = rot(sx, sy, a, 0.8, 1.0)
+    b.cyl(mx, my, top + FH + 0.4, 0.06, 6.0, M["rebar"], segs=4)               # dead antenna, bent bar on top
+    b.tube((mx, my, top + FH + 6.4), (*rot(mx, my, a, 1.4, 0), top + FH + 5.6), 0.05, M["rebar"], segs=4)
 
 
 def bent_rail(p, pts, r, m):
@@ -70,18 +162,24 @@ def bent_rail(p, pts, r, m):
 def build():
     name = "strange"; c = zone_coll(name); ground(name, c, M_grass)
     b, p = MB("Buildings_" + name), MB("Props_" + name)
+    # pear 2026-12-20: real geometry only. Walls are textured concrete with real empty openings
+    # (names map to the concrete scans in city_look.gd), the stair towers use the facade kit.
     M = dict(
-        ruin=Picker(pool("ST_Ruin", [((104, 98, 104), (18, 16, 24), dict(noise=40)), ((120, 104, 92), (18, 16, 24), dict(noise=44)),
-                                     ((92, 96, 100), (18, 16, 24), dict(noise=40))])),
+        ruin=Picker([mat(f"ST_WallConcrete{i}", plain(f"tx_stwall{i}", c_, 8)) for i, c_ in
+                     enumerate([(112, 106, 108), (124, 110, 98), (100, 104, 108)])]),
         rubble=mat("ST_Rubble", plain("tx_rubble", (110, 104, 108), 50)),
-        slab=mat("ST_Slab", plain("tx_stslab", (128, 124, 122), 30, "h", step=4, speck=((80, 76, 80), 0.1))),
+        slab=mat("ST_FloorConcrete", plain("tx_stslab", (128, 124, 122), 8)),
+        rebar=mat("ST_RebarMetal", plain("tx_strebar", (96, 62, 48), 6), rough=0.8, metal=0.3),
+        stair=kit.register(mat("ST_StairTower", color=(118, 114, 112)),
+                           kit.Spec(wall=(118, 114, 112), glass=(20, 22, 26), bay=2.2, storey=FH, win=(0.32, 0.25, 0.68, 0.85),
+                                    band=(96, 94, 92), wall_set="concrete_panels", door=True, lit=0.0)),
     )
     asph = mat("ST_CrackedAsphalt", plain("tx_cracked", ASPHALT, 30, "hv", step=11, line_c=GRASS))
-    rust = mat("ST_RustRed", plain("tx_rustred", (190, 52, 48), 50, speck=((90, 80, 90), 0.15)))
+    rust = mat("ST_RustRedMetal", plain("tx_rustred", (190, 52, 48), 50, speck=((90, 80, 90), 0.15)))
     glass = mat("ST_Glass", color=MINT, emit_color=MINT, emit=0.4, rough=0.1)
     dirt = mat("ST_Dirt", plain("tx_stdirt", (92, 78, 62), 26, speck=((60, 70, 54), 0.12)))
-    wood = mat("ST_Boards", plain("tx_stboards", (84, 70, 58), 24, "v", step=3, line_c=(44, 36, 32)))
-    burnt = mat("ST_Burnt", plain("tx_stburnt", (52, 44, 42), 30, speck=((120, 70, 50), 0.2)))
+    wood = mat("ST_BoardsWood", plain("tx_stboards", (84, 70, 58), 24, "v", step=3, line_c=(44, 36, 32)))
+    burnt = mat("ST_BurntMetal", plain("tx_stburnt", (52, 44, 42), 30, speck=((120, 70, 50), 0.2)))
     roof_t = mat("ST_RoofTeal", plain("tx_stroof", (70, 110, 110), 22, "h", step=4))
     P = POLY[name]
     pg = W(420, 70)
@@ -110,7 +208,7 @@ def build():
         w, d = R.uniform(26, 42), R.uniform(9, 11)
         k = min(range(len(RIVER) - 1), key=lambda i: dseg((x, y), RIVER[i], RIVER[i + 1]))
         a = math.atan2(RIVER[k + 1][1] - RIVER[k][1], RIVER[k + 1][0] - RIVER[k][0]) + R.uniform(-0.25, 0.25)
-        fp = obb(x, y, a, w, d); big = obb(x, y, a, w + 16, d + 16)
+        fp = obb(x, y, a, w + 9.2, d); big = obb(x, y, a, w + 16, d + 16)
         if all(pip(q, P) and dedge(q, P) > 5 and river_d(q) > clear and math.hypot(q[0] - pg[0], q[1] - pg[1]) > 36 for q in fp) \
                 and not any(overlap(big, o) for o in placed) and min(dseg(q, *seg) for q in fp for seg in zip(trail[:-1], trail[1:])) > 5:
             placed.append(fp)

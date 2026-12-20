@@ -8,9 +8,10 @@
 // What it does, in order:
 //   1. light unsharp mask, so the enlarged low-res textures stay crisp,
 //   2. ink outlines from the depth buffer (silhouettes and creases), thin,
-//      dark plum, fading out with distance, like an anime background drawing,
-//   3. colour grade: shadows lifted toward deep plum, split-tone (pink
-//      highlights / teal shadows), slight saturation and contrast,
+//      dark blue-black, fading out with distance (stylised, not cartoon),
+//   3. colour grade: shadows lifted toward deep moonlit blue, split-tone
+//      (warm highlights / cool shadows), warm/cool hue separation, slight
+//      saturation and contrast,
 //   4. chromatic aberration toward the screen edges, vignette, film grain.
 //
 // Works in Forward+ and Compatibility: it only reads the screen and depth
@@ -24,10 +25,10 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disabl
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 
 group_uniforms outlines;
-// Ink line colour (deep plum from the night palette #3B2762, darker).
-uniform vec3 outline_color : source_color = vec3(0.10, 0.05, 0.16);
+// Ink line colour (blue-black).
+uniform vec3 outline_color : source_color = vec3(0.035, 0.04, 0.07);
 // 0 = no outlines, 1 = solid ink.
-uniform float outline_strength : hint_range(0.0, 1.0) = 0.8;
+uniform float outline_strength : hint_range(0.0, 1.0) = 0.55;
 // Sample distance in screen pixels (line width, about).
 uniform float outline_width : hint_range(0.5, 3.0) = 1.0;
 // Curvature needed for a line. Lower = more lines (creases), higher = only silhouettes.
@@ -37,23 +38,25 @@ uniform float outline_fade_start = 35.0;
 uniform float outline_fade_end = 140.0;
 
 group_uniforms grade;
-// Colour that shadows are lifted toward (deep plum).
-uniform vec3 shadow_tint : source_color = vec3(0.23, 0.15, 0.38);
-uniform float shadow_lift : hint_range(0.0, 0.2) = 0.035;
-// Split tone: highlights lean pink (#E258B7), shadows lean teal (#8FEBDC).
-uniform vec3 highlight_tone : source_color = vec3(0.89, 0.35, 0.72);
-uniform vec3 shadow_tone : source_color = vec3(0.56, 0.92, 0.86);
+// Colour that shadows are lifted toward (deep moonlit blue).
+uniform vec3 shadow_tint : source_color = vec3(0.10, 0.14, 0.26);
+uniform float shadow_lift : hint_range(0.0, 0.2) = 0.02;
+// Split tone: highlights lean warm (lamp light), shadows lean cool (moonlight).
+uniform vec3 highlight_tone : source_color = vec3(1.0, 0.74, 0.5);
+uniform vec3 shadow_tone : source_color = vec3(0.62, 0.76, 1.0);
 uniform float split_tone : hint_range(0.0, 0.5) = 0.12;
-uniform float saturation : hint_range(0.0, 2.0) = 1.1;
-uniform float contrast : hint_range(0.5, 1.5) = 1.06;
+uniform float saturation : hint_range(0.0, 2.0) = 1.08;
+// Pushes warm-lit (lamp, shop) and cool-lit (moon, sky) pixels apart in hue.
+uniform float warm_cool : hint_range(0.0, 1.0) = 0.35;
+uniform float contrast : hint_range(0.5, 1.5) = 1.08;
 // Unsharp mask amount (0 = off).
 uniform float sharpen : hint_range(0.0, 1.0) = 0.25;
 
 group_uniforms lens;
-uniform float vignette : hint_range(0.0, 1.0) = 0.35;
-uniform float grain : hint_range(0.0, 0.1) = 0.018;
+uniform float vignette : hint_range(0.0, 1.0) = 0.3;
+uniform float grain : hint_range(0.0, 0.1) = 0.012;
 // Colour fringe at the screen edges, in pixels at the corners.
-uniform float chromatic_aberration : hint_range(0.0, 4.0) = 1.2;
+uniform float chromatic_aberration : hint_range(0.0, 4.0) = 0.8;
 group_uniforms;
 
 
@@ -126,6 +129,10 @@ void fragment() {
 	col += shadow_tint * shadow_lift * shadows;
 	col *= mix(vec3(1.0), shadow_tone * 1.25, split_tone * shadows);
 	col *= mix(vec3(1.0), highlight_tone * 1.35, split_tone * highs);
+	// warm/cool separation: lamp-lit pixels (red > blue) get warmer, moonlit
+	// ones (blue > red) cooler, so pools of light stand out of the night
+	float temp = clamp((col.r - col.b) / (lum + 0.04), -1.0, 1.0);
+	col *= 1.0 + warm_cool * temp * vec3(0.12, 0.02, -0.12) * smoothstep(0.0, 0.08, lum);
 	lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
 	col = max(mix(vec3(lum), col, saturation), vec3(0.0));
 	col = max((col - 0.18) * contrast + 0.18, vec3(0.0));
