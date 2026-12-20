@@ -25,6 +25,10 @@ uniform sampler2D macro_tex : filter_linear_mipmap, repeat_enable;
 uniform vec3 tint : source_color = vec3(0.5);
 uniform float tint_amount : hint_range(0.0, 1.0) = 0.25;   // how much district colour to keep
 uniform float brightness = 1.0;
+// 1 = take the colour fully from `tint` and only the light/dark detail from
+// the scan (kit walls and trims keep their Blender colour)
+uniform float recolor : hint_range(0.0, 1.0) = 0.0;
+uniform float albedo_mean = 0.3;           // mean linear luminance of albedo_tex
 uniform float tile_m = 3.0;              // metres one texture tile covers
 uniform float macro_m = 64.0;
 uniform float normal_strength = 1.0;
@@ -63,6 +67,7 @@ void fragment() {
 	float lum = dot(base, vec3(0.2126, 0.7152, 0.0722));
 	float tlum = max(dot(tint, vec3(0.2126, 0.7152, 0.0722)), 0.001);
 	vec3 col = mix(base, tint / tlum * lum, tint_amount) * brightness;
+	col = mix(col, tint * clamp(lum / albedo_mean, 0.3, 2.0), recolor);
 	col *= 1.0 + (macro.r - 0.5) * macro_strength;
 	col = mix(col, col * vec3(0.78, 0.74, 0.7), smoothstep(0.55, 0.9, macro.b) * macro_strength);
 
@@ -73,7 +78,7 @@ void fragment() {
 	nt.xy *= normal_strength;
 
 	// puddles: only on flat ground
-	float flat_ground = smoothstep(0.92, 0.99, w_nrm.y);
+	float flat_ground = smoothstep(0.92, 0.99, w_nrm.y) * (1.0 - recolor);
 	float pud = smoothstep(0.62, 0.7, macro.g + (lum - 0.25) * 0.4) * puddles * flat_ground;
 	col *= 1.0 - pud * 0.45;
 	rough = mix(rough * (1.0 - wetness * 0.35), 0.06, pud);

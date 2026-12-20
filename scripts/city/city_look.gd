@@ -12,6 +12,7 @@ const PBR := "res://assets/textures/pbr/"
 const MACRO := "res://assets/textures/ground/macro.png"
 const SHADER := preload("res://assets/shaders/ground.gdshader")
 const FACADE := preload("res://assets/shaders/facade.gdshader")
+const WINDOW := preload("res://assets/shaders/window.gdshader")
 
 ## Facade materials, matched by name prefix/pattern -> wall texture set.
 ## Checked in order; the first match wins.
@@ -20,8 +21,8 @@ const FACADES := [
 	["BS_Skin", &"concrete_panels"], ["_Office_", &"concrete_panels"],
 	["RB_Concrete", &"concrete_wall"], ["BS_Concrete", &"concrete_wall"], ["NO_Concrete", &"concrete_wall"],
 	["ST_Ruin_", &"concrete_wall"], ["ST_Slab", &"concrete_wall"], ["BS_Chimney", &"brick"],
-	["_Facade", &"plaster"], ["_HallFacade", &"plaster"], ["TC_Cornice", &"plaster"],
-	["WH_Villa_", &"plaster"], ["WH_Wall", &"plaster"], ["LS_Balcony", &"concrete_wall"],
+	["_Facade", &"plaster"], ["_HallFacade", &"plaster"],
+	["WH_Villa_", &"plaster"], ["WH_Wall", &"plaster"],
 	["_Shop", &"plaster"],
 ]
 
@@ -40,6 +41,21 @@ const KINDS := {
 	&"NA_ForestFloor": [&"grass", 2.5, 0.0, 0.2], &"FU_RoofGarden": [&"grass", 2.5, 0.0, 0.1],
 	&"RoofFlat": [&"roof_gravel", 3.0, 0.15, 0.1],
 }
+
+## Everything else with a pixel texture (cornices, roofs, metal, wood props)
+## gets a recoloured scan by keyword, first match; "" = keep the original.
+const GENERIC := [
+	["Ad_", ""], ["Holo", ""], ["Neon", ""], ["Graffiti", ""], ["Poster", ""], ["Clock", ""],
+	["Leaf", ""], ["Leaves", ""], ["Pine", ""], ["Flower", ""], ["Blossom", ""], ["River", ""], ["Water", ""],
+	["Pool", ""], ["Mascot", ""], ["Laundry", ""], ["Hedge", ""], ["Fire", ""], ["Tarp", ""],
+	["Slate", "roof_tiles"], ["RoofSheet", "corrugated"], ["Corr", "corrugated"], ["Roof", "roof_tiles"],
+	["Copper", "metal"], ["Patina", "metal"], ["Metal", "metal"], ["Container", "corrugated"],
+	["Tank", "metal"], ["Silo", "metal"], ["Rail", "metal"], ["Crane", "metal"], ["Chrome", "metal"],
+	["Shutter", "corrugated"], ["Garage", "corrugated"], ["Stack", "brick"], ["Chimney", "brick"],
+	["Plank", "wood"], ["Wood", "wood"], ["Bench", "wood"], ["Deck", "wood"], ["Bark", "wood"],
+	["Lacquer", "wood"], ["Awn", "plaster"], ["Canvas", "plaster"], ["Tent", "plaster"],
+	["Brick", "brick"], ["Rock", "concrete_wall"], ["Stone", "concrete_wall"],
+]
 
 var _cache := {}   # original material -> ShaderMaterial
 var _means := {}   # texture set -> mean linear luminance of its albedo
@@ -60,9 +76,14 @@ func _ready() -> void:
 				var n := StringName(src.resource_name)
 				if KINDS.has(n):
 					_cache[src] = _make(src, KINDS[n], macro)
+				elif String(n).begins_with("K_"):
+					_cache[src] = _make_kit(src as BaseMaterial3D, String(n), macro)
 				else:
 					var wall := _facade_set(src)
-					_cache[src] = _make_facade(src as BaseMaterial3D, wall) if wall != &"" else null
+					if wall != &"":
+						_cache[src] = _make_facade(src as BaseMaterial3D, wall)
+					else:
+						_cache[src] = _make_generic(src, macro)
 			if _cache[src]:
 				m.set_surface_override_material(i, _cache[src])
 			elif src is BaseMaterial3D:
@@ -83,6 +104,69 @@ func _make(src: Material, spec: Array, macro: Texture2D) -> ShaderMaterial:
 	sm.set_shader_parameter("tile_m", spec[1])
 	sm.set_shader_parameter("puddles", spec[2])
 	sm.set_shader_parameter("tint_amount", spec[3])
+	return sm
+
+
+## Facade-kit materials (tools/blender/city/kit.py): K_Wall_<set>_<hex>,
+## K_Trim_<hex>, K_Glass, K_ShopGlass_<hex>, K_Door, K_Sign_<hex>.
+func _make_kit(src: BaseMaterial3D, n: String, macro: Texture2D) -> Material:
+	var col := src.albedo_color
+	if n.begins_with("K_Wall_") or n.begins_with("K_Trim_"):
+		var wall_set := "concrete_wall"
+		if n.begins_with("K_Wall_"):
+			wall_set = n.trim_prefix("K_Wall_").rsplit("_", true, 1)[0]
+		var dir := PBR + wall_set + "/"
+		var sm := ShaderMaterial.new()
+		sm.shader = SHADER
+		sm.set_shader_parameter("albedo_tex", load(dir + "albedo.jpg"))
+		sm.set_shader_parameter("normal_tex", load(dir + "normal.jpg"))
+		sm.set_shader_parameter("arm_tex", load(dir + "arm.jpg"))
+		sm.set_shader_parameter("macro_tex", macro)
+		sm.set_shader_parameter("tint", col * 0.78)   # the Blender colours are daylight-bright
+		sm.set_shader_parameter("recolor", 1.0)
+		sm.set_shader_parameter("albedo_mean", _mean_lum(StringName(wall_set), dir + "albedo.jpg"))
+		sm.set_shader_parameter("tile_m", 2.5 if wall_set == "brick" else 3.0)
+		sm.set_shader_parameter("puddles", 0.0)
+		sm.set_shader_parameter("macro_strength", 0.2)
+		return sm
+	if n.begins_with("K_Glass") or n.begins_with("K_ShopGlass"):
+		var wm := ShaderMaterial.new()
+		wm.shader = WINDOW
+		if n.begins_with("K_ShopGlass"):
+			wm.set_shader_parameter("shop", true)
+			wm.set_shader_parameter("shop_light", col)
+		return wm
+	src.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return null
+
+
+## Recoloured PBR scan for a leftover pixel-textured material (or null).
+func _make_generic(src: Material, macro: Texture2D) -> Material:
+	if not (src is BaseMaterial3D):
+		return null
+	var bm := src as BaseMaterial3D
+	if bm.albedo_texture == null or bm.emission_enabled:
+		return null
+	var pick := "concrete_wall"
+	for g in GENERIC:
+		if src.resource_name.contains(g[0]):
+			pick = g[1]
+			break
+	if pick == "":
+		return null
+	var dir := PBR + pick + "/"
+	var sm := ShaderMaterial.new()
+	sm.shader = SHADER
+	sm.set_shader_parameter("albedo_tex", load(dir + "albedo.jpg"))
+	sm.set_shader_parameter("normal_tex", load(dir + "normal.jpg"))
+	sm.set_shader_parameter("arm_tex", load(dir + "arm.jpg"))
+	sm.set_shader_parameter("macro_tex", macro)
+	sm.set_shader_parameter("tint", _tint(src))
+	sm.set_shader_parameter("recolor", 1.0)
+	sm.set_shader_parameter("albedo_mean", _mean_lum(StringName(pick), dir + "albedo.jpg"))
+	sm.set_shader_parameter("tile_m", 2.0)
+	sm.set_shader_parameter("puddles", 0.0)
+	sm.set_shader_parameter("macro_strength", 0.15)
 	return sm
 
 

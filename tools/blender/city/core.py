@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bpy
 import numpy as np
 from common import PAL, mix, to_image, srgb_to_lin, reset, export_glb
+from city import kit
 
 reset()
 R = np.random.default_rng(23)
@@ -126,8 +127,23 @@ def mat(name, img=None, color=(200, 200, 200), emit_img=None, emit_color=None, e
     MATS[name] = m
     return m
 
+kit.MAT = mat
+
 def u8(a):
     return np.clip(a, 0, 255).astype(np.uint8)
+
+# Godot wall texture set for each facade, by material-name pattern (first match).
+WALL_SETS = [("RB_Brick", "brick"), ("KG_", "brick"), ("BS_", "concrete_panels"), ("_Office", "concrete_panels"),
+             ("RB_", "concrete_wall"), ("NO_", "concrete_wall"), ("ST_", "concrete_wall"), ("WH_Tower", "concrete_wall")]
+RIBBON = ("_Office", "WH_Tower", "TVBase")
+
+def kit_spec(name, wall, glass, arch=False, band=None, floors=4, bays=4, **_):
+    ws = next((s for p, s in WALL_SETS if p in name), "plaster")
+    ribbon = any(p in name for p in RIBBON)
+    win = (0.3, 0.19, 0.7, 0.81) if arch else ((0.03, 0.3, 0.97, 0.78) if ribbon else (0.3, 0.3, 0.7, 0.8))
+    return kit.Spec(wall=tuple(wall), glass=tuple(glass), win=win, ribbon=ribbon, arch=arch,
+                    band=tuple(band) if band is not None else None, wall_set=ws, bays=bays, floors=floors,
+                    lit=0.12 if ribbon else 0.3)
 
 def facade(name, wall, glass, lits, p_lit=0.35, win=(4, 3, 12, 12), cell=16, bays=4, floors=4,
            band=None, balcony=None, arch=False, noise=16, emit=1.5):
@@ -191,7 +207,7 @@ def fac_mat(name, wall, glass, lits=None, arch=False, band=None, noise=16, cell=
             a[y0 + 4:y0 + 11, ::cell] = wall
         if band is not None:
             a[y0 + cell - 2:y0 + cell] = band
-    return mat(name, to_image(name, u8(a)))
+    return kit.register(mat(name, to_image(name, u8(a))), kit_spec(name, wall, glass, arch=arch, band=band, floors=floors, bays=bays))
 
 # Softened stand-ins for the palette: zone code mixes these, so the whole city
 # shifts to calm concrete / slate / teal with a dusty pink accent.
@@ -327,17 +343,21 @@ def hologram(b, x, y, z, size, kind, a=0.0):
 # --- mesh builder ------------------------------------------------------------------
 class MB:
     def __init__(self, name):
-        self.name = name; self.v = []; self.f = []; self.uv = []; self.mi = []; self.mats = []
+        self.name = name; self.v = []; self.f = []; self.uv = []; self.mi = []; self.mats = []; self.col = []
 
-    def face(self, pts, uvs, m):
+    def face(self, pts, uvs, m, col=None):
         if m not in self.mats: self.mats.append(m)
         base = len(self.v); self.v.extend(pts)
         self.f.append(tuple(range(base, base + len(pts)))); self.uv.append(uvs)
         self.mi.append(self.mats.index(m))
+        self.col.append(col or (1.0, 1.0, 1.0, 1.0))
 
     def box(self, x, y, z0, w, d, h, ang, side, top=None, inset=0.0, us=12.0, vs=12.0, u0=0.0, tile_top=4.0):
         """Rotated box (ang radians). inset>0 shrinks the top -> frustum / mansard.
-        Side UVs: u = metres along wall / us, v = metres up / vs."""
+        Side UVs: u = metres along wall / us, v = metres up / vs.
+        Facade materials with a kit Spec become real walls (tools/blender/city/kit.py)."""
+        if side in kit.SPECS and not inset:
+            return kit.box(self, x, y, z0, w, d, h, ang, side, top, us, vs, tile_top)
         ca, sa = math.cos(ang), math.sin(ang)
         loc = [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)]
         def P(lx, ly, z): return (x + lx * ca - ly * sa, y + lx * sa + ly * ca, z)
@@ -410,6 +430,9 @@ class MB:
         uvl.data.foreach_set("uv", [c for p in uvs for c in p])
         for m in self.mats: me.materials.append(m)
         me.polygons.foreach_set("material_index", self.mi)
+        if any(c != (1.0, 1.0, 1.0, 1.0) for c in self.col):
+            ca = me.color_attributes.new("Col", 'BYTE_COLOR', 'CORNER')
+            ca.data.foreach_set("color", [v for f, c in zip(self.f, self.col) for _ in f for v in c])
         me.validate(); me.update()
         ob = bpy.data.objects.new(self.name, me); coll.objects.link(ob)
         return ob
@@ -620,7 +643,8 @@ def shop_pool(prefix, cols, n=3):
     out = []
     for i in range(n):
         c_, e_ = facade(f"{prefix}_Shop{i}", (46, 42, 50), (30, 28, 36), cols, p_lit=0.8, win=(2, 3, 14, 15), floors=1, noise=10)
-        out.append(mat(f"{prefix}_Shop{i}", c_, emit_img=e_, emit=1.4))
+        m = mat(f"{prefix}_Shop{i}", c_, emit_img=e_, emit=1.4)
+        out.append(kit.register(m, kit.Spec(wall=(46, 42, 50), shop=True, shop_light=tuple(cols[i % len(cols)]))))
     return out
 
 STONE_COLS = [(228, 214, 188), (214, 186, 140), (222, 170, 150), (196, 204, 188), (236, 232, 224), (186, 194, 206), (206, 190, 170), (216, 196, 200)]

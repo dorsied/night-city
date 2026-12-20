@@ -29,6 +29,11 @@ SETS = {
     "brick": "brick_wall_02",
     "concrete_panels": "concrete_panels",
     "concrete_wall": "concrete_slab_wall_02",
+    # props / roofs / trims
+    "roof_tiles": "grey_roof_tiles_02",
+    "metal": "metal_plate",
+    "corrugated": "corrugated_iron_02",
+    "wood": "brown_planks_05",
 }
 MAPS = {"albedo": ("Diffuse", "2k"), "normal": ("nor_gl", "2k"), "arm": ("arm", "1k")}
 

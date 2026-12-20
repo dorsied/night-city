@@ -13,3 +13,7 @@ From Poly Haven (https://polyhaven.com), CC0 public domain.
 - `brick/`: [brick_wall_02](https://polyhaven.com/a/brick_wall_02)
 - `concrete_panels/`: [concrete_panels](https://polyhaven.com/a/concrete_panels)
 - `concrete_wall/`: [concrete_slab_wall_02](https://polyhaven.com/a/concrete_slab_wall_02)
+- `roof_tiles/`: [grey_roof_tiles_02](https://polyhaven.com/a/grey_roof_tiles_02)
+- `metal/`: [metal_plate](https://polyhaven.com/a/metal_plate)
+- `corrugated/`: [corrugated_iron_02](https://polyhaven.com/a/corrugated_iron_02)
+- `wood/`: [brown_planks_05](https://polyhaven.com/a/brown_planks_05)
