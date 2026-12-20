@@ -35,6 +35,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Game.busy:  # a menu, dialogue or ritual owns the mouse and keys
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		# screen_relative is unaffected by the low-res viewport scaling
 		var motion: Vector2 = event.screen_relative
@@ -53,10 +55,10 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * delta
 
 	# Input relative to where the camera looks (yaw only)
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := Vector2.ZERO if Game.busy else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := Basis(Vector3.UP, pivot.rotation.y) * Vector3(input.x, 0.0, input.y)
 
-	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	var speed := sprint_speed if Input.is_action_pressed("sprint") and not Game.busy else walk_speed
 	var target := dir * speed
 	var t := 1.0 - exp(-acceleration * delta)  # frame-rate independent smoothing
 	velocity.x = lerp(velocity.x, target.x, t)

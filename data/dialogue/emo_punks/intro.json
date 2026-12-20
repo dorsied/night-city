@@ -1,0 +1,56 @@
+{
+  "id": "emo_intro",
+  "community": "emo_punks",
+  "speaker": "Sasha",
+  "priority": 10,
+  "requires": {
+    "not_flags": [
+      "met_emo_punks"
+    ]
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "You've been staring at my board for a minute. You skate or you just like broken things?",
+      "choices": [
+        {
+          "text": "I like broken things.",
+          "trust": {
+            "emo_punks": 12
+          },
+          "next": "gig"
+        },
+        {
+          "text": "I used to skate. Badly.",
+          "trust": {
+            "emo_punks": 8
+          },
+          "next": "gig"
+        },
+        {
+          "text": "Isn't this all a bit 2007?",
+          "trust": {
+            "emo_punks": -12
+          },
+          "next": "rude"
+        }
+      ]
+    },
+    "gig": {
+      "text": "Ha. Band plays here later, someone stole a generator. Stay for the pit if you're not scared of elbows.",
+      "choices": [
+        {
+          "text": "I'm in.",
+          "ritual": true
+        },
+        {
+          "text": "Next time.",
+          "next": null
+        }
+      ]
+    },
+    "rude": {
+      "text": "And you're a bit of a poser. Skate spot's public. Don't touch my board."
+    }
+  }
+}

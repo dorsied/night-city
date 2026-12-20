@@ -1,0 +1,65 @@
+{
+  "id": "jpop_sides",
+  "community": "jpop_fans",
+  "speaker": "Mika",
+  "priority": 5,
+  "requires": {
+    "min_trust": {
+      "jpop_fans": 40
+    },
+    "flags": [
+      "met_block_boys"
+    ]
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "Some guys from the block keep yelling at us from the courtyard when we walk to karaoke. I saw you hanging out with them. Whose side are you on?",
+      "choices": [
+        {
+          "text": "Yours. I'll walk with you tonight.",
+          "trust": {
+            "jpop_fans": 15,
+            "block_boys": -15
+          },
+          "flags": [
+            "sided_jpop"
+          ],
+          "next": "thanks"
+        },
+        {
+          "text": "I'll talk to them. Nobody has to pick sides.",
+          "trust": {
+            "jpop_fans": 5,
+            "block_boys": 5
+          },
+          "flags": [
+            "peacemaker"
+          ],
+          "minutes": 15,
+          "next": "peace"
+        },
+        {
+          "text": "Honestly? They're kind of right about you.",
+          "trust": {
+            "jpop_fans": -20,
+            "block_boys": 10
+          },
+          "flags": [
+            "sided_block_boys"
+          ],
+          "next": "hurt"
+        }
+      ]
+    },
+    "thanks": {
+      "text": "Really? Thank you. You can come to the karaoke room after — I'll put your name on the list."
+    },
+    "peace": {
+      "text": "If anyone can do it, it's the new guy nobody has an opinion about yet. Good luck."
+    },
+    "hurt": {
+      "text": "…Got it. I thought you were different."
+    }
+  }
+}

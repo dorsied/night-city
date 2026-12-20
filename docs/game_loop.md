@@ -1,0 +1,40 @@
+# Game loop
+
+Explore → meet a subculture → ritual → gain / lose trust → unlocks → explore again,
+all in **one continuous night** (22:00 → 06:00). At sunrise the ending is picked.
+
+| Piece | File | What it does |
+|---|---|---|
+| `Game` autoload | `scripts/game/game.gd` | Owns the state (trust, flags, unlocks, visited spots, time), runs talk / ritual steps, save / load, sunrise |
+| Night clock | `scripts/game/night_clock.gd` | 22:00 → 06:00. 7.5 real s per game minute (60 min if you only walk). Talks cost 10 min, rituals 30. Pauses in menus |
+| Trust | `scripts/game/trust.gd` | −100..100 per community. Levels: hostile < −40 ≤ wary < 0 ≤ stranger < 15 ≤ known < 40 ≤ friend < 75 ≤ insider |
+| Communities | `data/communities/*.tres` | Name, colour, ritual, rivals, unlocks per level, music. Edit in the Inspector |
+| Dialogue | `data/dialogue/<community>/*.json` | Conversations with conditions and trust effects. Format: `data/dialogue/README.md` |
+| Rituals | `scripts/rituals/ritual.gd` | Base class for minigames. Placeholder for everyone: `scenes/rituals/rhythm_ritual.tscn` |
+| Endings | `scripts/game/endings.gd` | legend / insider / outcast / newcomer from trust + explored share |
+| Save | `scripts/game/save_game.gd` | One JSON slot, `user://savegame.json`. Save at the dorm door, autosave after every talk and ritual |
+| UI | `scripts/ui/game_ui.gd`, `scenes/title.tscn` | Clock, E prompt, toasts, journal (Tab), dialogue box, ending screen, title |
+| Gated content | `scripts/game/unlock_gate.gd` | Show / hide a node (door blocker, new NPC) when an unlock id is earned |
+
+Controls: E interact at a spot, 1–4 or mouse to choose, Tab journal, Esc leaves a ritual.
+
+## Plugging in later work (can run in parallel)
+
+- **A real ritual per community**: make a scene whose root extends `Ritual`, call
+  `finish(score 0..1)`, set it as `ritual_scene` in that community's `.tres`.
+  The concert / mosh pit is the natural place for the course crowd physics.
+- **NPC AI (decision trees + scheduler, course)**: read
+  `Game.trust.get_level(community_id)` / `get_value()` and listen to
+  `Game.trust_changed`, `Game.level_changed`, `Game.flag_set`. Lives in `systems/ai`.
+- **Pathfinding (A*, LPA*)**: map changes like doors closing can listen to
+  `Game.unlocked` and `Game.clock.time_changed`. Lives in `systems/pathfinding`.
+- **Physics / collisions (Euler, sweep-and-prune)**: `systems/physics`, used by the
+  crowd ritual and NPC movement; the loop does not depend on Godot physics.
+- **Dialogue writing**: only JSON files, no code. Run the tests to check them.
+
+## Tests
+
+`godot --headless --path . res://tests/test_loop.tscn` checks the loop rules,
+every dialogue file, save / load and the endings (exits 1 on failure).
+
+Exporting: add `data/*` (the JSON) to the export preset's "non-resource files" filter.

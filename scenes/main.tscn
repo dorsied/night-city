@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://scenes/city/district.tscn" id="district"]
 [ext_resource type="Script" uid="uid://brtwin5ygl30t" path="res://scripts/hud.gd" id="hud"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/game_ui.tscn" id="game_ui"]
 
 [sub_resource type="Environment" id="Env_night"]
 background_mode = 1
@@ -59,7 +60,7 @@ offset_top = 20.0
 offset_right = 700.0
 offset_bottom = 60.0
 theme_override_font_sizes/font_size = 22
-text = "WASD move · Shift sprint · Mouse look · Esc release mouse"
+text = "WASD move · Shift sprint · Mouse look · E interact · Tab journal · Esc release mouse"
 
 [node name="AreaLabel" type="Label" parent="UI" unique_id=1121104833]
 anchors_preset = 7
@@ -75,3 +76,5 @@ grow_horizontal = 2
 grow_vertical = 0
 theme_override_font_sizes/font_size = 32
 horizontal_alignment = 1
+
+[node name="GameUI" parent="." instance=ExtResource("game_ui")]
