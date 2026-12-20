@@ -11,7 +11,10 @@ extends CharacterBody3D
 @export var min_pitch_deg := -60.0
 @export var max_pitch_deg := 20.0
 @export var jump_velocity := 5.0
-@export var step_height := 0.55       ## ledges up to this high are climbed automatically
+## Ledges lower than this share of the character's height are walked onto
+## automatically (1/3 of the 1.85 m capsule = 0.62 m). Higher ones need a jump.
+@export_range(0.0, 0.6) var step_fraction := 1.0 / 3.0
+var step_height := 0.6                ## set from the collision capsule in _ready()
 @export_group("Dev (toolbox F1)")
 @export var fly_speed := 14.0         ## Shift = 4x
 @export_group("Walk animation")
@@ -40,6 +43,19 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	spring_arm.add_excluded_object(get_rid())  # camera arm ignores the player itself
 	_mask = collision_mask
+	step_height = character_height() * step_fraction
+
+
+## Height of the collision body in metres (capsule / cylinder / box).
+func character_height() -> float:
+	var shape: Shape3D = ($Collision as CollisionShape3D).shape if has_node("Collision") else null
+	if shape is CapsuleShape3D:
+		return (shape as CapsuleShape3D).height
+	if shape is CylinderShape3D:
+		return (shape as CylinderShape3D).height
+	if shape is BoxShape3D:
+		return (shape as BoxShape3D).size.y
+	return 1.85
 
 
 func set_fly(on: bool) -> void:
@@ -102,11 +118,15 @@ func _physics_process(delta: float) -> void:
 
 
 ## Climbs kerbs and low ledges: if a wall blocks the way but the same move
-## from step_height higher is free, lift the body onto the ledge.
+## from step_height higher is free, lift the body onto the ledge. step_height
+## = step_fraction (1/3) of the character's height.
 func _step_up(delta: float) -> void:
 	var h := Vector3(velocity.x, 0.0, velocity.z) * delta
 	if not is_on_floor() or h.length() < 0.001:
 		return
+	# Look a little further ahead than one frame's move, so slow walking and
+	# high frame rates still find the ledge (and the landing spot on top of it).
+	h = h.normalized() * maxf(h.length(), 0.12)
 	var hit := KinematicCollision3D.new()
 	if not test_move(global_transform, h, hit) or hit.get_normal().y > 0.7:
 		return
