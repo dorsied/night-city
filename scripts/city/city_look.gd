@@ -65,6 +65,10 @@ func _ready() -> void:
 					_cache[src] = _make_facade(src as BaseMaterial3D, wall) if wall != &"" else null
 			if _cache[src]:
 				m.set_surface_override_material(i, _cache[src])
+			elif src is BaseMaterial3D:
+				# single-sided Blender faces (awnings, arcades, roof overhangs)
+				# vanish from below with back-face culling
+				(src as BaseMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 
 
 func _make(src: Material, spec: Array, macro: Texture2D) -> ShaderMaterial:

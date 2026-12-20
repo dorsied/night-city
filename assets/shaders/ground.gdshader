@@ -30,7 +30,7 @@ uniform float macro_m = 64.0;
 uniform float normal_strength = 1.0;
 uniform float macro_strength = 0.35;
 uniform float puddles : hint_range(0.0, 1.0) = 0.0;
-uniform float wetness : hint_range(0.0, 1.0) = 0.15;   // general night damp: a bit glossier
+uniform float wetness : hint_range(0.0, 1.0) = 0.05;   // general night damp: a bit glossier
 
 varying vec3 w_pos;
 varying vec3 w_nrm;
@@ -66,7 +66,7 @@ void fragment() {
 	col *= 1.0 + (macro.r - 0.5) * macro_strength;
 	col = mix(col, col * vec3(0.78, 0.74, 0.7), smoothstep(0.55, 0.9, macro.b) * macro_strength);
 
-	float rough = arm.g;
+	float rough = max(arm.g, 0.6);
 	// normal maps are imported RG-compressed: rebuild z from x and y
 	vec3 nt;
 	nt.xy = texture(normal_tex, tuv).rg * 2.0 - 1.0;
@@ -86,5 +86,7 @@ void fragment() {
 	ROUGHNESS = rough;
 	AO = arm.r;
 	AO_LIGHT_AFFECT = 0.3;
-	SPECULAR = 0.5;
+	// low base specular: at grazing angles a glossy ground mirrors the bright
+	// horizon glow and turns white (pear's screenshots); puddles stay shiny
+	SPECULAR = mix(0.2, 0.5, pud);
 }

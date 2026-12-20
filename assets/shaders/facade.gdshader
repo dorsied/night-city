@@ -15,7 +15,7 @@
 // Cost: 5 texture fetches (layout, albedo, normal, arm, emission), one
 // projection by dominant axis.
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 
 uniform sampler2D layout_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D emission_tex : source_color, hint_default_black, filter_linear_mipmap;
@@ -30,7 +30,7 @@ uniform float tile_m = 3.0;
 uniform float normal_strength = 1.0;
 uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
-uniform float lit_windows : hint_range(0.0, 1.0) = 0.12;
+uniform float lit_windows : hint_range(0.0, 1.0) = 0.0;   // off: random lit cells read as noise (pear)
 uniform vec3 window_light : source_color = vec3(1.0, 0.78, 0.5);
 uniform float window_light_energy = 0.6;
 uniform float floor_m = 3.2;               // storey height for picking lit windows
