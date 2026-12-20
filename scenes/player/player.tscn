@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="script"]
+[ext_resource type="Shader" path="res://assets/shaders/illustrated_post.gdshader" id="post_shader"]
 
 [sub_resource type="CapsuleShape3D" id="Shape_body"]
 radius = 0.3
@@ -59,6 +60,14 @@ size = Vector3(0.16, 0.82, 0.18)
 [sub_resource type="BoxMesh" id="Mesh_shoe"]
 material = SubResource("Mat_shoes")
 size = Vector3(0.17, 0.1, 0.28)
+
+[sub_resource type="ShaderMaterial" id="Mat_post"]
+render_priority = -128
+shader = ExtResource("post_shader")
+
+[sub_resource type="QuadMesh" id="Mesh_post"]
+material = SubResource("Mat_post")
+size = Vector2(2, 2)
 
 [node name="Player" type="CharacterBody3D" groups=["player"]]
 script = ExtResource("script")
@@ -150,3 +159,11 @@ margin = 0.2
 [node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D"]
 current = true
 fov = 65.0
+
+[node name="PostFX" type="MeshInstance3D" parent="CameraPivot/SpringArm3D/Camera3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.5)
+layers = 524288
+cast_shadow = 0
+extra_cull_margin = 16384.0
+gi_mode = 0
+mesh = SubResource("Mesh_post")

@@ -5,7 +5,8 @@ extends CanvasLayer
 ##   top centre    ribbons: level changes, unlocks, saves, dawn warning
 ##   bottom left   location plaque
 ##   bottom centre "E" prompt / dialogue box
-##   bottom right  controls hint (fades back)
+##   bottom right  minimap + district name, controls hint left of it (fades back)
+##   M             full map (CityMapView)
 ## Game calls present / close_panels / host_ritual / toast / show_ending.
 
 var _root: Control
@@ -26,6 +27,8 @@ var _journal_body: VBoxContainer
 var _dialogue: DialogueBox
 var _ritual_host: Control
 var _hint: Label
+var _minimap: Minimap
+var _map_view: CityMapView
 var _on_pick: Callable
 
 
@@ -474,13 +477,18 @@ func _build() -> void:
 	_prompt.hide()
 	_root.add_child(_prompt)
 
-	# Controls hint, bottom right; fades back after a few seconds
-	_hint = UITheme.label("WASD walk  ·  Shift run  ·  E talk  ·  Tab journal  ·  Esc mouse", UITheme.SIZE_SMALL, UITheme.CREAM_TEXT, UITheme.FONT_ITALIC)
+	# Minimap, bottom right
+	_minimap = Minimap.new()
+	_root.add_child(_minimap)
+	_minimap.position = _root.size - Vector2(Minimap.SIZE + m, Minimap.total_height() + m)
+
+	# Controls hint, left of the minimap; fades back after a few seconds
+	_hint = UITheme.label("WASD walk  ·  Shift run  ·  E talk  ·  Tab journal  ·  M map  ·  Esc mouse", UITheme.SIZE_SMALL - 2, UITheme.CREAM_TEXT, UITheme.FONT_ITALIC)
 	_hint.add_theme_color_override("font_outline_color", UITheme.INK)
 	_hint.add_theme_constant_override("outline_size", 6)
 	_root.add_child(_hint)
 	_hint.reset_size()
-	_hint.position = _root.size - _hint.size - Vector2(m, m)
+	_hint.position = Vector2(_minimap.position.x - _hint.size.x - UITheme.GAP_L, _root.size.y - _hint.size.y - m)
 	_hint.create_tween().tween_property(_hint, "modulate:a", 0.45, 1.5).set_delay(8.0)
 
 	# Ritual host + dialogue box on top
@@ -491,6 +499,11 @@ func _build() -> void:
 	_dialogue = DialogueBox.new()
 	_root.add_child(_dialogue)
 	_dialogue.picked.connect(_pick)
+
+	# Full map (M), over everything but the dev toolbox
+	_map_view = CityMapView.new()
+	_root.add_child(_map_view)
+	_map_view.opened.connect(_show_journal.bind(false))
 
 	# Developer toolbox (F1), debug builds only
 	if OS.is_debug_build():

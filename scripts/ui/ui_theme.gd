@@ -55,6 +55,9 @@ const ICONS := {
 	&"location": preload("res://assets/ui/icons/map-pin.svg"),
 	&"save": preload("res://assets/ui/icons/bookmark.svg"),
 	&"unlock": preload("res://assets/ui/icons/sparkles.svg"),
+	&"home": preload("res://assets/ui/icons/house.svg"),
+	&"plaza": preload("res://assets/ui/icons/landmark.svg"),
+	&"locate": preload("res://assets/ui/icons/locate-fixed.svg"),
 }
 
 static var _theme: Theme
