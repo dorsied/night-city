@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CommunityData" format=3]
+
+[ext_resource type="Script" path="res://scripts/game/community_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"jpop_fans"
+display_name = "J-pop fans"
+color = Color(0.89, 0.35, 0.72, 1)
+description = "Idol fans who meet at the arcade and karaoke. They know every call and every move to every song."
+ritual_name = "Learn the wota dance"
+ritual_min_trust = 0
+rivals = Dictionary[StringName, float]({&"block_boys": -0.5})
+level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/idol_single"), &"friend": PackedStringArray("move/wota_light_swing", "person/the_karaoke_owner"), &"insider": PackedStringArray("area/karaoke_vip_room")})

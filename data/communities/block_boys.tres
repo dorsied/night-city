@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CommunityData" format=3]
+
+[ext_resource type="Script" path="res://scripts/game/community_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"block_boys"
+display_name = "Boys from the block"
+color = Color(0.95, 0.66, 0.32, 1)
+description = "Tracksuits, sunflower seeds and a car stereo. The courtyard is theirs and they decide who gets to hang around."
+ritual_name = "Hang out in the courtyard"
+ritual_min_trust = 10
+rivals = Dictionary[StringName, float]({&"jpop_fans": -0.5})
+level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/car_stereo_mix"), &"friend": PackedStringArray("move/slav_squat", "area/the_garages"), &"insider": PackedStringArray("person/the_older_brother")})

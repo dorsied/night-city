@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CommunityData" format=3]
+
+[ext_resource type="Script" path="res://scripts/game/community_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"emo_punks"
+display_name = "Emo-punks"
+color = Color(0.85, 0.27, 0.38, 1)
+description = "Skaters and kids in band hoodies. Loud, sad and loyal. They meet at the skate spot and play gigs whenever someone brings an amp."
+ritual_name = "Mosh at the skate-spot gig"
+ritual_min_trust = 0
+rivals = Dictionary[StringName, float]({&"opium": -0.3})
+level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/basement_demo_tape"), &"friend": PackedStringArray("move/mosh_push", "person/the_bassist"), &"insider": PackedStringArray("area/rehearsal_garage")})

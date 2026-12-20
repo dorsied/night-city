@@ -1,0 +1,19 @@
+{
+  "id": "emo_smalltalk",
+  "community": "emo_punks",
+  "speaker": "Sasha",
+  "priority": -10,
+  "once": false,
+  "minutes": 5,
+  "requires": {
+    "flags": [
+      "met_emo_punks"
+    ]
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "The generator keeps dying in the middle of the best song. Every. Single. Time."
+    }
+  }
+}
