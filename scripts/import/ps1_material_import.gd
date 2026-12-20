@@ -62,7 +62,7 @@ func _refine(tex: Texture2D) -> Texture2D:
 		img.decompress()
 	img.clear_mipmaps()
 	var longest := maxi(img.get_width(), img.get_height())
-	var k := clampi(MAX_SIZE / maxi(longest, 1), 1, TEXEL_SCALE)
+	var k := clampi(floori(float(MAX_SIZE) / maxi(longest, 1)), 1, TEXEL_SCALE)
 	if k > 1:
 		# Blocky 2x first, then a smooth (cubic) enlargement: each texel keeps a
 		# flat centre but its edges blend over ~half a texel, so drawn shapes

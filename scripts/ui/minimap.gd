@@ -19,6 +19,7 @@ var _mat: ShaderMaterial
 var _yaw := 0.0
 var _center := Vector2.ZERO
 var _facing := Vector2.UP
+var _since_draw := 1.0
 
 
 func _ready() -> void:
@@ -79,7 +80,13 @@ static func total_height() -> float:
 	return SIZE + UITheme.GAP_S + 44.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	# The map moves slowly on screen: 30 updates a second are plenty, and none
+	# while it is hidden (dialogue, rituals, full map open).
+	_since_draw += delta
+	if not is_visible_in_tree() or _since_draw < 1.0 / 30.0:
+		return
+	_since_draw = 0.0
 	var p := Game.get_player()
 	if p == null:
 		return

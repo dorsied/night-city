@@ -71,18 +71,18 @@ func _next_beat() -> void:
 
 
 func _on_bar_draw() -> void:
-	var size := bar.size
+	var sz := bar.size
 	var accent := community.color if community else UITheme.PINK
-	var track := Rect2(0, size.y * 0.3, size.x, size.y * 0.4)
+	var track := Rect2(0, sz.y * 0.3, sz.x, sz.y * 0.4)
 	bar.draw_rect(track.grow(3), UITheme.INK)
 	bar.draw_rect(track, UITheme.PLUM_DARK)
-	var zone := Rect2(size.x * _zone_start, track.position.y, size.x * zone_width, track.size.y)
+	var zone := Rect2(sz.x * _zone_start, track.position.y, sz.x * zone_width, track.size.y)
 	bar.draw_rect(zone.grow(6), Color(accent, 0.25))
 	bar.draw_rect(zone, Color(accent, 0.85))
 	# beat pips
 	for i in beats:
 		var c := UITheme.GAIN if i < _hits else (UITheme.CREAM_TEXT if i == _beat else Color(UITheme.MUTED, 0.4))
-		bar.draw_circle(Vector2(size.x / 2 + (i - (beats - 1) / 2.0) * 22, size.y + 2), 6, c)
-	var x := size.x * clampf(_t, 0, 1)
-	bar.draw_rect(Rect2(x - 4, 0, 8, size.y * 0.9), UITheme.INK)
-	bar.draw_rect(Rect2(x - 2, 2, 4, size.y * 0.9 - 4), UITheme.CREAM)
+		bar.draw_circle(Vector2(sz.x / 2 + (i - (beats - 1) / 2.0) * 22, sz.y + 2), 6, c)
+	var x := sz.x * clampf(_t, 0, 1)
+	bar.draw_rect(Rect2(x - 4, 0, 8, sz.y * 0.9), UITheme.INK)
+	bar.draw_rect(Rect2(x - 2, 2, 4, sz.y * 0.9 - 4), UITheme.CREAM)

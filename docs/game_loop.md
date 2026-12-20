@@ -56,3 +56,13 @@ Move a spot by moving its node in the editor.
 | Main square | Trade center square | exploration only |
 
 The old one-block blockout (`scenes/city/district.tscn`) is no longer loaded.
+
+## Graphics quality
+
+`scripts/settings/graphics.gd` (autoload `Graphics`) holds a Low / Medium / High
+preset, saved in `user://settings.cfg` and switchable on the title screen or in
+the F1 toolbox. It only touches nodes in the `graphics` group (main.tscn's 3D
+SubViewport, WorldEnvironment and MoonLight, the player camera and its PostFX
+quad), so scenes keep their High values in the editor. Medium (default) caps at
+60 fps, renders at 85 % with FSR 1, uses FXAA instead of MSAA, half-res SSAO,
+3 glow levels, hard-edged moon shadows to 60 m and a 520 m far plane.

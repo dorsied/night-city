@@ -185,7 +185,11 @@ func _on_area_input(event: InputEvent) -> void:
 # --- drawing ----------------------------------------------------------------------
 
 func _draw_overlay() -> void:
+	# Nothing to draw until the map has a real size and zoom (first frame / hidden):
+	# a 0 or NaN zoom would turn every font size into 0 and spam font-cache errors.
 	var fit := _fit_zoom()
+	if not is_visible_in_tree() or fit <= 0.0 or _zoom <= 0.0 or _area.size.x < 10.0:
+		return
 	var zf := _zoom / fit   # 1 = whole city
 
 	# district names: spaced small caps along the district's grid
@@ -246,6 +250,8 @@ func _draw_overlay() -> void:
 
 
 func _draw_spaced(text: String, font: Font, fs: int, spacing: float, center: Vector2, col: Color) -> void:
+	if fs <= 0:
+		return
 	var widths: Array[float] = []
 	var total := 0.0
 	for ch in text:
@@ -263,6 +269,8 @@ func _draw_spaced(text: String, font: Font, fs: int, spacing: float, center: Vec
 
 
 func _draw_centered(text: String, font: Font, fs: int, at: Vector2, col: Color) -> void:
+	if fs <= 0:
+		return
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var p := Vector2(at.x - w / 2, at.y)
 	_overlay.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, UITheme.INK)

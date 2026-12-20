@@ -1,4 +1,6 @@
 extends Node
+
+const GameScript := preload("res://scripts/game/game.gd")
 ## Headless checks for the game loop rules (no rendering needed):
 ##   godot --headless --path . res://tests/test_loop.tscn
 ## Exits with code 1 if anything fails.
@@ -81,7 +83,7 @@ func _ready() -> void:
 	check(Game.clock.minutes == 40, "time restored")
 
 	print("clock + endings")
-	check(Game.parse_time("01:00") == 180 and Game.parse_time("22:30") == 30, "parse_time")
+	check(GameScript.parse_time("01:00") == 180 and GameScript.parse_time("22:30") == 30, "parse_time")
 	check(NightClock.format_time(0) == "22:00" and NightClock.format_time(479) == "05:59", "format_time")
 	var t := Trust.new()
 	t.setup(Game.communities.values())

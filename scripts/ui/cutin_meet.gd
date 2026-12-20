@@ -196,11 +196,11 @@ func _decor(t: float, xa: float, xb: float, h: float, col: Color, fade: float) -
 				if tq < appear:
 					continue
 				var x0 := lerpf(-700.0, 700.0, _rnd(i * 5.0))
-				var len := 220.0 + 260.0 * _rnd(i * 2.0 + 1.0)
+				var streak := 220.0 + 260.0 * _rnd(i * 2.0 + 1.0)
 				var p := PackedVector2Array()
 				for j in 5:
 					var u := j / 4.0
-					p.append(Vector2(x0 + u * len, lerpf(-h * 1.25, h * 1.25, u) + (_rnd(i * 9.0 + j + tq) - 0.5) * 18.0))
+					p.append(Vector2(x0 + u * streak, lerpf(-h * 1.25, h * 1.25, u) + (_rnd(i * 9.0 + j + tq) - 0.5) * 18.0))
 				var c := col if i % 3 == 0 else Color(0.95, 0.88, 0.85)
 				draw_polyline(p, Color(c, (0.35 + 0.4 * _rnd(i + 0.5)) * fade), 2.0 + 3.0 * _rnd(i * 3.0), false)
 			draw_line(Vector2(xa, h - 22.0), Vector2(xb, h - 22.0), Color(col, 0.9 * fade), 6.0)

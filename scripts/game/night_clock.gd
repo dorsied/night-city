@@ -66,4 +66,4 @@ func minutes_left() -> int:
 
 static func format_time(m: int) -> String:
 	var total := (START_HOUR * 60 + m) % (24 * 60)
-	return "%02d:%02d" % [total / 60, total % 60]
+	return "%02d:%02d" % [floori(total / 60.0), total % 60]

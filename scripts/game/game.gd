@@ -137,8 +137,8 @@ static func pretty_unlock(unlock_id: String) -> String:
 	var kinds := {"area": "Place", "person": "Person", "music": "Track", "move": "Dance move"}
 	var parts := unlock_id.split("/", true, 1)
 	if parts.size() == 2:
-		var name := parts[1].replace("_", " ")
-		return "%s · %s" % [kinds.get(parts[0], parts[0].capitalize()), name.left(1).to_upper() + name.substr(1)]
+		var label := parts[1].replace("_", " ")
+		return "%s · %s" % [kinds.get(parts[0], parts[0].capitalize()), label.left(1).to_upper() + label.substr(1)]
 	return unlock_id
 
 
@@ -534,4 +534,4 @@ func _toast(text: String, icon := &"moon") -> void:
 
 func _left_text() -> String:
 	var left := clock.minutes_left()
-	return "%dh %02dm" % [left / 60, left % 60]
+	return "%dh %02dm" % [floori(left / 60.0), left % 60]

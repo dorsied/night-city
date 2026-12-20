@@ -1,4 +1,6 @@
 extends CanvasLayer
+
+const GameScript := preload("res://scripts/game/game.gd")
 ## In-world UI, styled after pear's references (see UITheme):
 ##   top left      status bar: night clock + trust badge per community
 ##   top right     journal button
@@ -82,7 +84,11 @@ func host_ritual(ritual: Control) -> void:
 func play_cutin(kind: StringName, community: CommunityData, then: Callable) -> void:
 	_dialogue.close()
 	_show_journal(false)
-	var cut: Control = MeetCutIn.new() if kind == &"meet" else RitualCutIn.new()
+	var cut: Control
+	if kind == &"meet":
+		cut = MeetCutIn.new()
+	else:
+		cut = RitualCutIn.new()
 	_root.add_child(cut)
 	cut.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cut.finished.connect(func():
@@ -126,7 +132,7 @@ func _on_time(minutes: int) -> void:
 func _set_clock_text(m: int) -> void:
 	_clock.text = NightClock.format_time(m)
 	var left := NightClock.NIGHT_MINUTES - m
-	_clock_sub.text = ("sunrise in %dh %02dm" % [left / 60, left % 60]) if left >= 60 else ("sunrise in %d min" % left)
+	_clock_sub.text = ("sunrise in %dh %02dm" % [floori(left / 60.0), left % 60]) if left >= 60 else ("sunrise in %d min" % left)
 	_clock_sub.add_theme_color_override("font_color", UITheme.PINK if left <= 60 else UITheme.MUTED)
 
 
@@ -148,12 +154,12 @@ func _on_level_changed(community: StringName, level: StringName, old_level: Stri
 	var c: CommunityData = Game.communities.get(community)
 	if c == null:
 		return
-	var up := Game._level_rank(level) > Game._level_rank(old_level)
+	var up := GameScript._level_rank(level) > GameScript._level_rank(old_level)
 	_ribbon(c.display_name, "They now see you as %s%s" % [level, "" if up else "…"], community, c.color)
 
 
 func _on_unlocked(unlock_id: String) -> void:
-	var parts := Game.pretty_unlock(unlock_id).split(" · ", true, 1)
+	var parts := GameScript.pretty_unlock(unlock_id).split(" · ", true, 1)
 	if parts.size() == 2:
 		_ribbon("New " + parts[0].to_lower(), parts[1], &"unlock", UITheme.PINK)
 	else:
@@ -188,20 +194,20 @@ func _refresh_prompt() -> void:
 
 
 ## Fades a control in / out with a small slide. Remembers its rest position.
-func _slide(c: Control, on: bool, offset: Vector2) -> void:
+func _slide(c: Control, on: bool, shift: Vector2) -> void:
 	if not c.has_meta("rest"):
 		c.set_meta("rest", c.position)
 	var rest: Vector2 = c.get_meta("rest")
 	if c.has_meta("tween"):
 		(c.get_meta("tween") as Tween).kill()
 	if on and not c.visible:
-		c.position = rest + offset
+		c.position = rest + shift
 		c.modulate.a = 0.0
 		c.show()
 	elif not on and not c.visible:
 		return
 	var t := c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_property(c, "position", rest if on else rest + offset, UITheme.MEDIUM)
+	t.tween_property(c, "position", rest if on else rest + shift, UITheme.MEDIUM)
 	t.tween_property(c, "modulate:a", 1.0 if on else 0.0, UITheme.MEDIUM)
 	if not on:
 		t.chain().tween_callback(c.hide)
@@ -277,7 +283,7 @@ func _fill_journal() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", UITheme.GAP_S)
 		row.add_child(UITheme.icon_rect(&"unlock", 22, UITheme.PINK))
-		row.add_child(UITheme.label(Game.pretty_unlock(u), UITheme.SIZE_SMALL, UITheme.CREAM_TEXT))
+		row.add_child(UITheme.label(GameScript.pretty_unlock(u), UITheme.SIZE_SMALL, UITheme.CREAM_TEXT))
 		_journal_body.add_child(row)
 
 
@@ -382,11 +388,10 @@ func _pick(i: int) -> void:
 
 func _build() -> void:
 	_root = Control.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.theme = UITheme.get_theme()
 	add_child(_root)
-	_root.size = _root.get_viewport_rect().size
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var m := float(UITheme.SCREEN_MARGIN)
 
 	# Status bar, top left: clock | trust badges

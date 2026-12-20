@@ -287,6 +287,19 @@ func _build() -> void:
 	var fw := _row(body)
 	fw.add_child(_button("Teleport 50 m forward", _teleport_forward))
 
+	# Graphics
+	body.add_child(_heading("Graphics"))
+	var gq := _row(body)
+	var gq_btns: Array[Button] = []
+	for i in Graphics.NAMES.size():
+		var b := _button(Graphics.NAMES[i], func(): Graphics.set_level(i), true)
+		b.button_pressed = i == Graphics.level
+		gq_btns.append(b)
+		gq.add_child(b)
+	Graphics.changed.connect(func(l: int):
+		for i in gq_btns.size():
+			gq_btns[i].set_pressed_no_signal(i == l))
+
 	# Time
 	body.add_child(_heading("Time"))
 	var t1 := _row(body)
@@ -342,10 +355,10 @@ func _row(parent: Control) -> HBoxContainer:
 
 
 ## Compact banner button that never grabs keyboard focus.
-func _button(text: String, on_press: Callable, toggle := false, expand := true) -> Button:
+func _button(text: String, on_press: Callable, toggleable := false, expand := true) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.toggle_mode = toggle
+	b.toggle_mode = toggleable
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", FONT)
 	b.custom_minimum_size = Vector2(0, ROW_H)

@@ -49,6 +49,12 @@ func _ready() -> void:
 	if SaveGame.exists():
 		buttons.append(_button("Continue the night", _on_continue))
 	buttons.append(_button("A new night", Game.new_game))
+	var gfx := _button("Graphics: %s" % Graphics.level_name(), Callable())
+	gfx.pressed.connect(func():
+		Graphics.cycle()
+		gfx.text = "Graphics: %s" % Graphics.level_name())
+	gfx.tooltip_text = "Low / Medium / High. Medium caps at 60 fps and renders a bit below full resolution."
+	buttons.append(gfx)
 	buttons.append(_button("Leave", get_tree().quit))
 	for b in buttons:
 		v.add_child(b)
