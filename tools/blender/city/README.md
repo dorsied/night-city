@@ -27,18 +27,27 @@ lead moves it into core. Commit your rebuilt `.blend`/`.glb` together with the
 script that made them. Don't commit the combined `city_map.*` (the lead
 rebuilds it after merging).
 
-## Rules from pear (2026-12-19)
+## Rules from pear (updated 2026-12-20)
 
-- Calm, realistic colours; the palette (#E258B7 #8FEBDC #AC9ACC #3B2762) only as accents.
-- No per-window facade detail. Light and colour come from Shibuya-style
-  billboards, screens, blade signs and ad-holograms, and only where they are
-  seen from main streets (street rank <= 1).
-- Real-city feel: streets not always parallel or perpendicular, real
-  architecture, no identical neighbours.
-- Kitaygorod, Furry type shi and New otso must look clearly different.
-- No trees in nature for now.
-- No heavy realism pass (PBR maps, many lights): it was too heavy for pear's PC
-  and looked too smooth. Keep tiny nearest-filtered textures.
+pear's newest direction replaces the 2026-12-19 look rules: the city must look
+polished and detailed, stylised but solid like Deadlock, never cheap. So:
+
+- Real geometry, not painted detail: windows, doors and shop fronts come from
+  the facade kit (`kit.py`, see its docstring). `fac_mat()` / `shop_pool()`
+  register kit Specs automatically; custom facades use `kit.register(mat, kit.Spec(...))`.
+- UVs in metres. No tiny pixel textures for new things: give materials plain
+  colours and a name the Godot side maps to a PBR scan (`scripts/city/city_look.gd`:
+  KINDS for ground, `K_*` for kit parts, GENERIC keywords such as Metal, Wood,
+  Brick, Roof, Corr for everything else).
+- Nothing may intersect or z-fight: offset coplanar layers, don't stack boxes
+  inside each other's faces. Single faces seen from below need an underside.
+- Doors and shop fronts face the street (box side 0 = local -y = street front).
+- Calm colours with the palette (#E258B7 #8FEBDC #AC9ACC #3B2762) as accents;
+  light comes from billboards, signs, shop fronts and lit windows.
+- Real-city feel: non-grid streets, real architecture, no identical neighbours.
+  Kitaygorod, Furry type shi and New otso must look clearly different.
 - Ground layer heights stay separate (see `core.py` docstring) so nothing flickers.
+- Budget: about 250k triangles of buildings per district; check with Blender
+  before committing.
 - Karpathy-style working rules: state assumptions, keep it simple, surgical
   changes, check results against a clear goal.
