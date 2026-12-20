@@ -1,9 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ct1homkymv1bi"]
 
-[ext_resource type="Script" path="res://scripts/community_spot.gd" id="1_iyny0"]
+[ext_resource type="Script" uid="uid://c4ktv4rp2uhmv" path="res://scripts/community_spot.gd" id="1_iyny0"]
 [ext_resource type="PackedScene" path="res://scenes/city/arcade_building.tscn" id="2_d8cvc"]
 [ext_resource type="PackedScene" path="res://scenes/npcs/npc_mika.tscn" id="3_7nijg"]
-[ext_resource type="Script" path="res://scripts/npc.gd" id="4_visy0"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mnc7l"]
 resource_name = "asphalt"
@@ -3329,7 +3328,7 @@ mesh = SubResource("CylinderMesh_tg7t5")
 [node name="JPop" type="Node3D" parent="." unique_id=1098782289]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34, 0, -34)
 
-[node name="ArcadeBuilding" type="StaticBody3D" parent="JPop" unique_id=1047615226 instance=ExtResource("2_d8cvc")]
+[node name="ArcadeBuilding" parent="JPop" unique_id=1047615226 instance=ExtResource("2_d8cvc")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, -3)
 
 [node name="Karaoke" type="StaticBody3D" parent="JPop" unique_id=268506305]
@@ -3410,11 +3409,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.03, 7.5)
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_60qwl")
 
-[node name="Mika" type="StaticBody3D" parent="JPop" unique_id=1647880168 groups=["npcs"] instance=ExtResource("3_7nijg")]
+[node name="Mika" parent="JPop" unique_id=1647880168 instance=ExtResource("3_7nijg")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 7)
-script = ExtResource("4_visy0")
-display_name = "Mika"
-community_id = &"jpop_fans"
 
 [node name="StreetLights" type="Node3D" parent="." unique_id=1888718537]
 
