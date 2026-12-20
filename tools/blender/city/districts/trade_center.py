@@ -80,10 +80,11 @@ def tc_house(b, x, y, a, w, d, rank, M, palace=False):
         for k in range(n + 1):
             cx_, cy_ = rot(x, y, a, -w / 2 + 0.5 + k * (w - 1) / n, -d / 2 + 0.5)
             b.cyl(cx_, cy_, 0, 0.42, SHOP_H, M["cornice"], segs=6, cap=False)
-        b.box(x, y, SHOP_H - 0.6, w, d, 0.6, a, M["cornice"], top=False, us=2, vs=0.6)   # arcade lintel
+        b.box(x, y, SHOP_H - 0.6, w, d, 0.6, a, M["cornice"], top=False, us=2, vs=0.6, bottom=M["cornice"])   # arcade lintel + ceiling
     else:
         b.box(x, y, 0, w, d, SHOP_H, a, shop, top=False, us=12, vs=SHOP_H)
-    b.box(x, y, SHOP_H, w + 0.4, d + 0.4, 0.35, a, M["cornice"], top=False, us=2, vs=0.35)   # string course
+    # string course: closed top and underside, or the 0.2 m ledge is a slot into the building
+    b.box(x, y, SHOP_H, w + 0.4, d + 0.4, 0.35, a, M["cornice"], top=M["cornice"], us=2, vs=0.35, bottom=M["cornice"])
     b.box(x, y, SHOP_H + 0.35, w, d, zt - SHOP_H - 0.35, a, m, top=False, us=12, vs=4 * FH, u0=R.integers(4) / 4)
     # giant-order pilasters on grand fronts
     if (palace or rank <= 1) and R.random() < (0.7 if palace else 0.3):
@@ -93,7 +94,7 @@ def tc_house(b, x, y, a, w, d, rank, M, palace=False):
             b.box(px, py, SHOP_H + 0.35, 0.7, 0.4, zt - SHOP_H - 0.35, a, M["cornice"], top=False, us=2, vs=4)
     # cornice: frieze + overhanging main cornice
     b.box(x, y, zt - 0.4, w + 0.3, d + 0.3, 0.4, a, M["cornice"], top=False, us=2, vs=0.4)
-    b.box(x, y, zt, w + 0.9, d + 0.9, 0.6, a, M["cornice"], us=2, vs=0.6, top=M_roof)
+    b.box(x, y, zt, w + 0.9, d + 0.9, 0.6, a, M["cornice"], us=2, vs=0.6, top=M_roof, bottom=M["cornice"])
     zr = zt + 0.6
     roof = R.choice(["mansard", "mansard", "mansard", "pavilion", "gable", "flat"] if not palace else ["mansard", "mansard", "flat"])
     if roof == "mansard":
@@ -115,7 +116,7 @@ def tc_house(b, x, y, a, w, d, rank, M, palace=False):
     # oriel bay on the street front
     if not palace and R.random() < 0.3 and w > 11:
         ox, oy = rot(x, y, a, R.uniform(-w / 4, w / 4), -d / 2 - 0.6)
-        b.box(ox, oy, SHOP_H + 3, 3.6, 1.2, zt - SHOP_H - 3.6, a, m, top=M["slate"], us=12, vs=4 * FH)
+        b.box(ox, oy, SHOP_H + 3, 3.6, 1.2, zt - SHOP_H - 3.6, a, m, top=M["slate"], us=12, vs=4 * FH, bottom=M["cornice"])
     # domed corner tower on corners of main streets (and on palaces)
     if w > 10 and (palace or rank <= 1) and R.random() < (0.5 if palace else 0.2):
         s = R.choice([-1, 1])

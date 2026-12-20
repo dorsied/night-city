@@ -55,6 +55,8 @@ const GENERIC := [
 	["Plank", "wood"], ["Wood", "wood"], ["Bench", "wood"], ["Deck", "wood"], ["Bark", "wood"],
 	["Lacquer", "wood"], ["Awn", "plaster"], ["Canvas", "plaster"], ["Tent", "plaster"],
 	["Brick", "brick"], ["Rock", "concrete_wall"], ["Stone", "concrete_wall"],
+	# thin trim bands: a plain stone scan, the slab-wall scan shows off-centre seams on them
+	["Cornice", "plaster"], ["Lintel", "plaster"], ["Trim", "plaster"],
 ]
 
 ## District lighting mood: weak warm street glow added to every PBR surface

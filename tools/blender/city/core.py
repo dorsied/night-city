@@ -352,15 +352,20 @@ class MB:
         self.mi.append(self.mats.index(m))
         self.col.append(col or (1.0, 1.0, 1.0, 1.0))
 
-    def box(self, x, y, z0, w, d, h, ang, side, top=None, inset=0.0, us=12.0, vs=12.0, u0=0.0, tile_top=4.0):
+    def box(self, x, y, z0, w, d, h, ang, side, top=None, inset=0.0, us=12.0, vs=12.0, u0=0.0, tile_top=4.0,
+            bottom=None):
         """Rotated box (ang radians). inset>0 shrinks the top -> frustum / mansard.
         Side UVs: u = metres along wall / us, v = metres up / vs.
+        bottom = material for a downward-facing underside (overhangs, floating
+        bays, arcade ceilings); None = open, like before.
         Facade materials with a kit Spec become real walls (tools/blender/city/kit.py)."""
-        if side in kit.SPECS and not inset:
-            return kit.box(self, x, y, z0, w, d, h, ang, side, top, us, vs, tile_top)
         ca, sa = math.cos(ang), math.sin(ang)
         loc = [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)]
         def P(lx, ly, z): return (x + lx * ca - ly * sa, y + lx * sa + ly * ca, z)
+        if bottom:
+            self.face([P(a, b, z0) for a, b in loc[::-1]], [(a / tile_top, b / tile_top) for a, b in loc[::-1]], bottom)
+        if side in kit.SPECS and not inset:
+            return kit.box(self, x, y, z0, w, d, h, ang, side, top, us, vs, tile_top)
         tw, td = max(w / 2 - inset, 0.01), max(d / 2 - inset, 0.01)
         tl = [(-tw, -td), (tw, -td), (tw, td), (-tw, td)]
         B = [P(a, b, z0) for a, b in loc]; T = [P(a, b, z0 + h) for a, b in tl]
