@@ -38,3 +38,21 @@ Controls: E interact at a spot, 1–4 or mouse to choose, Tab journal, Esc leave
 every dialogue file, save / load and the endings (exits 1 on failure).
 
 Exporting: add `data/*` (the JSON) to the export preset's "non-resource files" filter.
+
+## Where things are in the city
+
+`scenes/main.tscn` loads `scenes/city/city_world.tscn`: the 10 district models
+(`city_districts.tscn`), trimesh collision generated at load
+(`scripts/city/city_collision.gd`), a safety floor, and the spots under `Spots/`.
+Move a spot by moving its node in the editor.
+
+| Spot | District | Why |
+|---|---|---|
+| Dorm (spawn, save point) | Lil Sapporo, start of Odori park | calm student area, central |
+| J-pop fans (+ Mika) | Lil Sapporo, Odori park fountain | Japanese district |
+| Emo-punks | New Otso skate plaza | skate plaza + graffiti walls |
+| Boys from the block | Bullshit courtyards | panel-block microrayon, garages |
+| Opium | Kitaygorod gate | darkest, black-glass district |
+| Main square | Trade center square | exploration only |
+
+The old one-block blockout (`scenes/city/district.tscn`) is no longer loaded.

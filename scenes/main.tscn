@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://5x55tjyp56p"]
 
-[ext_resource type="PackedScene" path="res://scenes/city/district.tscn" id="district"]
+[ext_resource type="PackedScene" path="res://scenes/city/city_world.tscn" id="district"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_ui.tscn" id="game_ui"]
 
@@ -45,9 +45,9 @@ light_color = Color(0.6, 0.68, 1, 1)
 light_energy = 0.35
 shadow_enabled = true
 
-[node name="District" parent="SubViewportContainer/SubViewport/World" unique_id=1296380869 instance=ExtResource("district")]
+[node name="City" parent="SubViewportContainer/SubViewport/World" unique_id=1296380869 instance=ExtResource("district")]
 
 [node name="Player" parent="SubViewportContainer/SubViewport/World" unique_id=113968890 instance=ExtResource("player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -34, 0.1, 19.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -282.7, 0.6, -21.56)
 
 [node name="GameUI" parent="." instance=ExtResource("game_ui")]
