@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://scenes/city/city_districts.tscn" id="city"]
 [ext_resource type="Script" path="res://scripts/city/city_collision.gd" id="collision"]
+[ext_resource type="Script" path="res://scripts/city/city_look.gd" id="look"]
 [ext_resource type="Script" path="res://scripts/community_spot.gd" id="spot"]
 [ext_resource type="PackedScene" path="res://scenes/npcs/npc_mika.tscn" id="mika"]
 
@@ -120,6 +121,10 @@ rings = 1
 script = ExtResource("collision")
 city = NodePath("../City")
 
+[node name="Look" type="Node3D" parent="." node_paths=PackedStringArray("city")]
+script = ExtResource("look")
+city = NodePath("../City")
+
 [node name="SafetyFloor" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.5, 0)
 
@@ -149,7 +154,7 @@ mesh = SubResource("Ring_JPop")
 [node name="Light" type="OmniLight3D" parent="Spots/JPop"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
 light_color = Color(0.89, 0.35, 0.72, 1)
-light_energy = 1.5
+light_energy = 1.0
 omni_range = 9.0
 
 [node name="EmoPunks" type="Node3D" parent="Spots"]
@@ -173,7 +178,7 @@ mesh = SubResource("Ring_EmoPunks")
 [node name="Light" type="OmniLight3D" parent="Spots/EmoPunks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
 light_color = Color(0.85, 0.27, 0.38, 1)
-light_energy = 1.5
+light_energy = 1.0
 omni_range = 9.0
 
 [node name="BlockBoys" type="Node3D" parent="Spots"]
@@ -197,7 +202,7 @@ mesh = SubResource("Ring_BlockBoys")
 [node name="Light" type="OmniLight3D" parent="Spots/BlockBoys"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
 light_color = Color(0.95, 0.66, 0.32, 1)
-light_energy = 1.5
+light_energy = 1.0
 omni_range = 9.0
 
 [node name="Opium" type="Node3D" parent="Spots"]
@@ -221,7 +226,7 @@ mesh = SubResource("Ring_Opium")
 [node name="Light" type="OmniLight3D" parent="Spots/Opium"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
 light_color = Color(0.67, 0.6, 0.8, 1)
-light_energy = 1.5
+light_energy = 1.0
 omni_range = 9.0
 
 [node name="Plaza" type="Node3D" parent="Spots"]
@@ -245,7 +250,7 @@ mesh = SubResource("Ring_Plaza")
 [node name="Light" type="OmniLight3D" parent="Spots/Plaza"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
 light_color = Color(0.56, 0.92, 0.86, 1)
-light_energy = 1.5
+light_energy = 1.0
 omni_range = 9.0
 
 [node name="Dorm" type="Node3D" parent="Spots"]
@@ -269,7 +274,7 @@ mesh = SubResource("Ring_Dorm")
 [node name="Light" type="OmniLight3D" parent="Spots/Dorm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
 light_color = Color(1, 0.85, 0.6, 1)
-light_energy = 1.5
+light_energy = 1.0
 omni_range = 9.0
 
 [node name="DormSign" type="Label3D" parent="Spots/Dorm"]

@@ -3,13 +3,23 @@
 [ext_resource type="PackedScene" path="res://scenes/city/city_world.tscn" id="district"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_ui.tscn" id="game_ui"]
+[ext_resource type="Shader" path="res://assets/shaders/night_sky.gdshader" id="sky_shader"]
+
+[sub_resource type="ShaderMaterial" id="Sky_mat"]
+shader = ExtResource("sky_shader")
+
+[sub_resource type="Sky" id="Sky_night"]
+sky_material = SubResource("Sky_mat")
+radiance_size = 0
 
 [sub_resource type="Environment" id="Env_night"]
-background_mode = 1
-background_color = Color(0.03, 0.03, 0.075, 1)
-ambient_light_source = 2
+background_mode = 2
+sky = SubResource("Sky_night")
+ambient_light_source = 3
 ambient_light_color = Color(0.3, 0.3, 0.46, 1)
-ambient_light_energy = 0.55
+ambient_light_sky_contribution = 0.35
+ambient_light_energy = 0.9
+reflected_light_source = 2
 tonemap_mode = 3
 ssao_enabled = true
 ssao_radius = 1.4
@@ -30,7 +40,7 @@ glow_blend_mode = 1
 glow_hdr_threshold = 0.85
 glow_hdr_scale = 1.6
 fog_enabled = true
-fog_light_color = Color(0.11, 0.09, 0.2, 1)
+fog_light_color = Color(0.16, 0.1, 0.2, 1)
 fog_density = 0.008
 fog_aerial_perspective = 0.35
 fog_sky_affect = 0.0
