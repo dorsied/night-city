@@ -15,7 +15,9 @@
 //   - puddles on flat surfaces: darker, glossy, flattened normal, so street
 //     lights and neon leave reflections on the ground at night
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+// cull_disabled: kit walls and generic props use this shader too, and a wall
+// whose faces point inward must not vanish (see-through buildings)
+render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -35,6 +37,10 @@ uniform float normal_strength = 1.0;
 uniform float macro_strength = 0.35;
 uniform float puddles : hint_range(0.0, 1.0) = 0.0;
 uniform float wetness : hint_range(0.0, 1.0) = 0.05;   // general night damp: a bit glossier
+// weak warm street glow (a district's own lighting mood, e.g. the trade
+// center): strongest at street level, fading out up the facades
+uniform vec3 warm_fill : source_color = vec3(0.0);
+uniform float warm_top = 40.0;            // metres above the street where it is gone
 
 varying vec3 w_pos;
 varying vec3 w_nrm;
@@ -86,6 +92,9 @@ void fragment() {
 	nt.z = sqrt(max(1.0 - dot(nt.xy, nt.xy), 0.0));
 
 	vec3 n_w = normalize(w_nrm * nt.z + t * nt.x - b * nt.y);
+	if (!FRONT_FACING) {
+		n_w = -n_w;
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_w, 0.0)).xyz);
 	ALBEDO = col;
 	ROUGHNESS = rough;
@@ -94,4 +103,5 @@ void fragment() {
 	// low base specular: at grazing angles a glossy ground mirrors the bright
 	// horizon glow and turns white (pear's screenshots); puddles stay shiny
 	SPECULAR = mix(0.2, 0.5, pud);
+	EMISSION = col * warm_fill * mix(1.0, 0.3, smoothstep(0.0, warm_top, w_pos.y));
 }

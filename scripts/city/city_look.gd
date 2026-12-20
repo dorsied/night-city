@@ -57,6 +57,13 @@ const GENERIC := [
 	["Brick", "brick"], ["Rock", "concrete_wall"], ["Stone", "concrete_wall"],
 ]
 
+## District lighting mood: weak warm street glow added to every PBR surface
+## of that district (ground.gdshader warm_fill). pear: the trade center
+## should sit in weak warm light.
+const WARM := {
+	&"trade_center": Color(1.0, 0.62, 0.32) * 0.3,
+}
+
 var _cache := {}   # original material -> ShaderMaterial
 var _means := {}   # texture set -> mean linear luminance of its albedo
 var _white: Texture2D
@@ -85,11 +92,24 @@ func _ready() -> void:
 					else:
 						_cache[src] = _make_generic(src, macro)
 			if _cache[src]:
+				var sm := _cache[src] as ShaderMaterial
+				if sm and sm.shader == SHADER:
+					var d := _district(m)
+					if WARM.has(d):
+						sm.set_shader_parameter("warm_fill", WARM[d])
 				m.set_surface_override_material(i, _cache[src])
 			elif src is BaseMaterial3D:
 				# single-sided Blender faces (awnings, arcades, roof overhangs)
 				# vanish from below with back-face culling
 				(src as BaseMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+
+
+## Name of the district .glb instance a mesh belongs to (a child of `city`).
+func _district(n: Node) -> StringName:
+	var root: Node = city if city else self
+	while n and n.get_parent() and n.get_parent() != root:
+		n = n.get_parent()
+	return StringName(n.name) if n else &""
 
 
 func _make(src: Material, spec: Array, macro: Texture2D) -> ShaderMaterial:
@@ -230,16 +250,16 @@ func _wall_color(tex: Texture2D) -> Color:
 	return avg
 
 
-func _mean_lum(set_name: StringName, path: String) -> float:
-	if not _means.has(set_name):
+func _mean_lum(tex_set: StringName, path: String) -> float:
+	if not _means.has(tex_set):
 		var img := _plain_image(load(path))
 		var c := Color(0.35, 0.35, 0.35)
 		if img:
 			while img.get_width() > 1 or img.get_height() > 1:
-				img.resize(maxi(img.get_width() / 2, 1), maxi(img.get_height() / 2, 1), Image.INTERPOLATE_BILINEAR)
+				img.resize(maxi(img.get_width() >> 1, 1), maxi(img.get_height() >> 1, 1), Image.INTERPOLATE_BILINEAR)
 			c = img.get_pixel(0, 0).srgb_to_linear()
-		_means[set_name] = maxf(c.get_luminance(), 0.02)
-	return _means[set_name]
+		_means[tex_set] = maxf(c.get_luminance(), 0.02)
+	return _means[tex_set]
 
 
 func _plain_image(tex: Texture2D) -> Image:
@@ -271,7 +291,7 @@ func _tint(src: Material) -> Color:
 				# halve step by step: a single 512 -> 1 resize only samples the
 				# centre texels (often a dark joint line), not the true average
 				while img.get_width() > 1 or img.get_height() > 1:
-					img.resize(maxi(img.get_width() / 2, 1), maxi(img.get_height() / 2, 1), Image.INTERPOLATE_BILINEAR)
+					img.resize(maxi(img.get_width() >> 1, 1), maxi(img.get_height() >> 1, 1), Image.INTERPOLATE_BILINEAR)
 				c *= img.get_pixel(0, 0)
 	c.s *= 0.8
 	return c

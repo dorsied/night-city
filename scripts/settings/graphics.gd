@@ -37,8 +37,9 @@ const PRESETS := [
 		"far": 520.0, "post": true, "aniso": 2,
 		"lights": 120, "light_fade": 65.0, "volumetric": false, "ssil": false,
 	},
-	{   # HIGH: the full look; fps 0 = only V-Sync caps it
-		"fps": 0, "scale": 1.0, "msaa": Viewport.MSAA_2X, "fxaa": true,
+	{   # HIGH: the full look, also capped at 60 fps (uncapped it ran at the
+		# monitor's refresh rate and kept the GPU at 100 %)
+		"fps": 60, "scale": 1.0, "msaa": Viewport.MSAA_2X, "fxaa": true,
 		"ssao": true, "ssao_half": false, "glow_levels": [0.4, 0.8, 1.0, 0.6, 0.3], "shadows": true,
 		"shadow_dist": 90.0, "soft_shadow": 0.6, "shadow_quality": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
 		"far": 900.0, "post": true, "aniso": 3,

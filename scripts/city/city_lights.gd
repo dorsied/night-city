@@ -178,10 +178,10 @@ static func find_sources(root: Node) -> Array[Dictionary]:
 				var n: Vector3 = (xf.basis * piece[1]).normalized() if piece[1] != Vector3.ZERO else Vector3.ZERO
 				if spec[1] == &"shop":
 					# out in front of the window, low over the pavement
-					var out := Vector3(n.x, 0.0, n.z)
-					if out.length() < 0.3:
+					var fwd := Vector3(n.x, 0.0, n.z)
+					if fwd.length() < 0.3:
 						continue
-					c += out.normalized() * 2.2
+					c += fwd.normalized() * 2.2
 					c.y = maxf(c.y - 0.6, 0.8)   # low: light the pavement, not the wall above
 				elif spec[1] == &"lamp":
 					c.y -= 0.45   # just under the lamp head, so it lights the ground
