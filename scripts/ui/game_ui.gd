@@ -74,6 +74,20 @@ func host_ritual(ritual: Control) -> void:
 	ritual.create_tween().tween_property(ritual, "modulate:a", 1.0, UITheme.MEDIUM)
 
 
+## Plays a full-screen cut-in (&"meet": a subculture's intro before the talk
+## menu, &"ritual": the anime "domain" cut-in before a minigame), then `then`.
+func play_cutin(kind: StringName, community: CommunityData, then: Callable) -> void:
+	_dialogue.close()
+	_show_journal(false)
+	var cut: Control = MeetCutIn.new() if kind == &"meet" else RitualCutIn.new()
+	_root.add_child(cut)
+	cut.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cut.finished.connect(func():
+		cut.queue_free()
+		then.call(), CONNECT_ONE_SHOT)
+	cut.play(community)
+
+
 func toast(text: String, icon := &"moon") -> void:
 	_ribbon("", text, icon, UITheme.MINT)
 
@@ -477,6 +491,11 @@ func _build() -> void:
 	_dialogue = DialogueBox.new()
 	_root.add_child(_dialogue)
 	_dialogue.picked.connect(_pick)
+
+	# Developer toolbox (F1), debug builds only
+	if OS.is_debug_build():
+		var dev := DevToolbox.new()
+		_root.add_child(dev)
 
 
 func _keycap(key: String) -> PanelContainer:

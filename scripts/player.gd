@@ -10,6 +10,10 @@ extends CharacterBody3D
 @export var mouse_sensitivity := 0.003
 @export var min_pitch_deg := -60.0
 @export var max_pitch_deg := 20.0
+@export var jump_velocity := 5.0
+@export var step_height := 0.55       ## ledges up to this high are climbed automatically
+@export_group("Dev (toolbox F1)")
+@export var fly_speed := 14.0         ## Shift = 4x
 @export_group("Walk animation")
 @export var stride_rate := 2.2        ## walk-cycle radians per metre travelled
 @export var leg_swing_deg := 35.0
@@ -27,11 +31,30 @@ extends CharacterBody3D
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _walk_phase := 0.0
+var fly := false       ## dev: free flight, no gravity
+var noclip := false    ## dev: fly through walls (only while flying)
+var _mask := 0
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	spring_arm.add_excluded_object(get_rid())  # camera arm ignores the player itself
+	_mask = collision_mask
+
+
+func set_fly(on: bool) -> void:
+	fly = on
+	velocity = Vector3.ZERO
+	_apply_noclip()
+
+
+func set_noclip(on: bool) -> void:
+	noclip = on
+	_apply_noclip()
+
+
+func _apply_noclip() -> void:
+	collision_mask = 0 if (fly and noclip) else _mask
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -51,8 +74,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if fly:
+		_fly(delta)
+		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
+	elif Input.is_action_just_pressed("jump") and not Game.busy:
+		velocity.y = jump_velocity
 
 	# Input relative to where the camera looks (yaw only)
 	var input := Vector2.ZERO if Game.busy else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -68,8 +96,48 @@ func _physics_process(delta: float) -> void:
 		var target_yaw := atan2(-dir.x, -dir.z)
 		model.rotation.y = lerp_angle(model.rotation.y, target_yaw, 1.0 - exp(-turn_speed * delta))
 
+	_step_up(delta)
 	move_and_slide()
 	_animate_walk(delta)
+
+
+## Climbs kerbs and low ledges: if a wall blocks the way but the same move
+## from step_height higher is free, lift the body onto the ledge.
+func _step_up(delta: float) -> void:
+	var h := Vector3(velocity.x, 0.0, velocity.z) * delta
+	if not is_on_floor() or h.length() < 0.001:
+		return
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, h, hit) or hit.get_normal().y > 0.7:
+		return
+	var up := Vector3.UP * step_height
+	if test_move(global_transform, up):
+		return  # ceiling
+	var raised := global_transform.translated(up)
+	if test_move(raised, h):
+		return  # a real wall, not a step
+	var land := KinematicCollision3D.new()
+	if test_move(raised.translated(h), -up, land):
+		global_position.y += step_height - land.get_travel().length() + 0.02
+
+
+func _fly(delta: float) -> void:
+	var input := Vector2.ZERO if Game.busy else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var cam := spring_arm.get_node("Camera3D") as Camera3D
+	var dir := cam.global_basis * Vector3(input.x, 0.0, input.y)
+	if not Game.busy:
+		if Input.is_action_pressed("jump"):
+			dir += Vector3.UP
+		if Input.is_action_pressed("fly_down"):
+			dir += Vector3.DOWN
+	var speed := fly_speed * (4.0 if Input.is_action_pressed("sprint") else 1.0)
+	velocity = velocity.lerp(dir.limit_length(1.0) * speed, 1.0 - exp(-10.0 * delta))
+	if noclip:
+		global_position += velocity * delta
+	else:
+		move_and_slide()
+	if dir.length() > 0.01:
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(-velocity.x, -velocity.z), 1.0 - exp(-turn_speed * delta))
 
 
 ## Placeholder procedural walk cycle for the blockout model; swap for real

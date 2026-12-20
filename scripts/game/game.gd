@@ -299,7 +299,12 @@ func open_spot(id: StringName) -> void:
 		text = "You haven't talked to them yet."
 	elif not can_join_ritual(id):
 		text += "\nThey won't let you join the %s yet." % c.ritual_name.to_lower()
-	_present(c.display_name, text, options, func(i: int): actions[i].call())
+	var show_menu := func(): _present(c.display_name, text, options, func(i: int): actions[i].call())
+	if ui and ui.has_method("play_cutin"):
+		_set_busy(true)
+		ui.play_cutin(&"meet", c, show_menu)
+	else:
+		show_menu.call()
 
 
 func can_join_ritual(id: StringName) -> bool:
@@ -409,11 +414,16 @@ func start_ritual(id: StringName) -> void:
 		_close()
 		return
 	_set_busy(true)
-	ui.host_ritual(ritual)
 	ritual.finished.connect(func(score: float):
 		ritual.queue_free()
 		finish_ritual(id, score), CONNECT_ONE_SHOT)
-	ritual.begin(c)
+	var begin := func():
+		ui.host_ritual(ritual)
+		ritual.begin(c)
+	if ui.has_method("play_cutin"):
+		ui.play_cutin(&"ritual", c, begin)
+	else:
+		begin.call()
 
 
 ## Applies a ritual result. Public so tests and debug tools can call it.
