@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://2h8i0y6ivimu"
+path="res://.godot/imported/holly.glb-ba6613c0b171735fbb334b1ecdb162fd.scn"
 
 [deps]
 
 source_file="res://assets/models/characters/holly.glb"
+dest_files=["res://.godot/imported/holly.glb-ba6613c0b171735fbb334b1ecdb162fd.scn"]
 
 [params]
 

@@ -9,7 +9,7 @@ Textures are tiny (8–128 px) and imported with nearest filtering
 |---|---|
 | `build_building.py` | `assets/models/buildings/arcade_building.glb` + `assets/models/source/arcade_building.blend` |
 | `build_npc.py` | `assets/models/characters/npc_mika.glb` (rigged, `Idle` animation) + `.blend` |
-| `build_holly.py` | `assets/models/characters/holly.glb` (rigged, A-pose rest, `Idle` animation), `holly_guitar.glb` prop + `.blend`; `-- --turnaround` also renders `docs/renders/holly-turnaround.png` |
+| `build_holly.py` | `assets/models/characters/holly.glb` (detailed, ~24k tris, 256–768 px textures; rigged, A-pose rest, `Idle` animation), `holly_guitar.glb` prop + `.blend`; `-- --turnaround` also renders `docs/renders/holly-turnaround.png` and `holly-face.png` |
 
 Run with Blender (needs Pillow and numpy in Blender's Python, or the `bpy` pip module):
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://gi64nasslpli"
+path="res://.godot/imported/holly_guitar.glb-e257f52692cfd5a78b2ff3bcd8414285.scn"
 
 [deps]
 
 source_file="res://assets/models/characters/holly_guitar.glb"
+dest_files=["res://.godot/imported/holly_guitar.glb-e257f52692cfd5a78b2ff3bcd8414285.scn"]
 
 [params]
 
