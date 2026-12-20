@@ -13,7 +13,7 @@ all in **one continuous night** (22:00 → 06:00). At sunrise the ending is pick
 | Rituals | `scripts/rituals/ritual.gd` | Base class for minigames. Placeholder for everyone: `scenes/rituals/rhythm_ritual.tscn` |
 | Endings | `scripts/game/endings.gd` | legend / insider / outcast / newcomer from trust + explored share |
 | Save | `scripts/game/save_game.gd` | One JSON slot, `user://savegame.json`. Save at the dorm door, autosave after every talk and ritual |
-| UI | `scripts/ui/game_ui.gd`, `scenes/title.tscn` | Clock, E prompt, toasts, journal (Tab), dialogue box, ending screen, title |
+| UI | `scripts/ui/` (look: `ui_theme.gd`, frames: `tools/ui/make_ui_textures.py`) | Status bar (clock + animated trust badges), location plaque, E prompt, ribbons, journal (Tab), dialogue box with choice trust pills, ending, title |
 | Gated content | `scripts/game/unlock_gate.gd` | Show / hide a node (door blocker, new NPC) when an unlock id is earned |
 
 Controls: E interact at a spot, 1–4 or mouse to choose, Tab journal, Esc leaves a ritual.

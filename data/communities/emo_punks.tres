@@ -11,4 +11,4 @@ description = "Skaters and kids in band hoodies. Loud, sad and loyal. They meet 
 ritual_name = "Mosh at the skate-spot gig"
 ritual_min_trust = 0
 rivals = Dictionary[StringName, float]({&"opium": -0.3})
-level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/emo_punks_basement_demo"), &"friend": PackedStringArray("move/mosh_push", "person/emo_punks_bassist"), &"insider": PackedStringArray("area/emo_punks_rehearsal_garage")})
+level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/basement_demo_tape"), &"friend": PackedStringArray("move/mosh_push", "person/the_bassist"), &"insider": PackedStringArray("area/rehearsal_garage")})

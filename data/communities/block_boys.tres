@@ -11,4 +11,4 @@ description = "Tracksuits, sunflower seeds and a car stereo. The courtyard is th
 ritual_name = "Hang out in the courtyard"
 ritual_min_trust = 10
 rivals = Dictionary[StringName, float]({&"jpop_fans": -0.5})
-level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/block_boys_car_stereo"), &"friend": PackedStringArray("move/slav_squat", "area/block_boys_garages"), &"insider": PackedStringArray("person/block_boys_older_brother")})
+level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/car_stereo_mix"), &"friend": PackedStringArray("move/slav_squat", "area/the_garages"), &"insider": PackedStringArray("person/the_older_brother")})

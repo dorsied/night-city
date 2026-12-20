@@ -130,15 +130,15 @@ func grant_unlock(unlock_id: String) -> void:
 		return
 	unlocks.append(unlock_id)
 	unlocked.emit(unlock_id)
-	_toast("Unlocked: " + pretty_unlock(unlock_id))
 
 
-## "move/headbang" -> "Dance move · headbang"
+## "move/wota_light_swing" -> "Dance move · Wota light swing"
 static func pretty_unlock(unlock_id: String) -> String:
-	var kinds := {"area": "Area", "person": "New person", "music": "Music", "move": "Dance move"}
+	var kinds := {"area": "Place", "person": "Person", "music": "Track", "move": "Dance move"}
 	var parts := unlock_id.split("/", true, 1)
 	if parts.size() == 2:
-		return "%s · %s" % [kinds.get(parts[0], parts[0].capitalize()), parts[1].replace("_", " ")]
+		var name := parts[1].replace("_", " ")
+		return "%s · %s" % [kinds.get(parts[0], parts[0].capitalize()), name.left(1).to_upper() + name.substr(1)]
 	return unlock_id
 
 
@@ -163,7 +163,6 @@ func _on_level_changed(community: StringName, level: StringName, old_level: Stri
 	if c == null:
 		return
 	var up := trust.get_value(community) > 0 and _level_rank(level) > _level_rank(old_level)
-	_toast("%s now see you as: %s" % [c.display_name, level], c.color)
 	if not up:
 		return
 	# Grant this level's unlocks and any level jumped over on the way up.
@@ -278,7 +277,7 @@ func open_spot(id: StringName) -> void:
 			["Save the game", "Head back out"], func(i: int):
 				if i == 0:
 					save_game()
-					_toast("Game saved.")
+					_toast("Game saved", &"save")
 				_close())
 		return
 	var c: CommunityData = communities.get(id)
@@ -356,10 +355,11 @@ func _show_node(convo: Dictionary, node_id: String) -> void:
 	var speaker: String = node.get("speaker", convo.get("speaker", ""))
 	var choices: Array = node.get("choices", [])
 	var labels: Array[String] = []
+	var effects: Array = []  # shown as trust badges on each choice
 	for ch in choices:
 		labels.append(ch.text)
-	if labels.is_empty():
-		labels.append("…")
+		effects.append(ch.get("trust", {}))
+	# no choices = "continue" (the UI shows an advance arrow and calls back with 0)
 	_present(speaker, node.text, labels, func(i: int):
 		var next = node.get("next")
 		var ritual := false
@@ -371,7 +371,7 @@ func _show_node(convo: Dictionary, node_id: String) -> void:
 		if next != null and not ritual:
 			_show_node(convo, next)
 		else:
-			_end_conversation(convo, ritual))
+			_end_conversation(convo, ritual), effects)
 
 
 func _end_conversation(convo: Dictionary, then_ritual: bool) -> void:
@@ -495,11 +495,11 @@ func autosave() -> void:
 
 # --- UI plumbing ------------------------------------------------------------
 
-func _present(speaker: String, text: String, options: Array[String], on_pick: Callable) -> void:
+func _present(speaker: String, text: String, options: Array[String], on_pick: Callable, effects: Array = []) -> void:
 	if ui == null:
 		return
 	_set_busy(true)
-	ui.present(speaker, text, options, on_pick)
+	ui.present(speaker, text, options, on_pick, effects)
 
 
 func _close() -> void:
@@ -517,9 +517,9 @@ func _set_busy(value: bool) -> void:
 	busy_changed.emit(value)
 
 
-func _toast(text: String, color := Color.WHITE) -> void:
+func _toast(text: String, icon := &"moon") -> void:
 	if ui:
-		ui.toast(text, color)
+		ui.toast(text, icon)
 
 
 func _left_text() -> String:

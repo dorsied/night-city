@@ -11,4 +11,4 @@ description = "Idol fans who meet at the arcade and karaoke. They know every cal
 ritual_name = "Learn the wota dance"
 ritual_min_trust = 0
 rivals = Dictionary[StringName, float]({&"block_boys": -0.5})
-level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/jpop_idol_single"), &"friend": PackedStringArray("move/wota_light_swing", "person/jpop_fans_karaoke_owner"), &"insider": PackedStringArray("area/jpop_karaoke_vip_room")})
+level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/idol_single"), &"friend": PackedStringArray("move/wota_light_swing", "person/the_karaoke_owner"), &"insider": PackedStringArray("area/karaoke_vip_room")})

@@ -11,4 +11,4 @@ description = "All-black fits, rage beats, a club door you don't get through by 
 ritual_name = "Dress the part for the door"
 ritual_min_trust = 15
 rivals = Dictionary[StringName, float]({&"emo_punks": -0.3})
-level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/opium_rage_loop"), &"friend": PackedStringArray("move/rage_jump", "area/opium_club_inside"), &"insider": PackedStringArray("person/opium_promoter")})
+level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/rage_loop"), &"friend": PackedStringArray("move/rage_jump", "area/opium_club_inside"), &"insider": PackedStringArray("person/the_promoter")})

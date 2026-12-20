@@ -52,7 +52,7 @@ func advance(by_minutes: int) -> void:
 		return
 	minutes = mini(minutes + by_minutes, NIGHT_MINUTES)
 	time_changed.emit(minutes)
-	if not _warned and minutes >= NIGHT_MINUTES - warning_minutes_left:
+	if not _warned and minutes >= NIGHT_MINUTES - warning_minutes_left and minutes < NIGHT_MINUTES:
 		_warned = true
 		warning.emit(NIGHT_MINUTES - minutes)
 	if minutes >= NIGHT_MINUTES:

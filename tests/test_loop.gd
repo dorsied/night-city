@@ -9,7 +9,7 @@ class FakeUI extends Node:
 	var on_pick: Callable
 	var hosted: Node
 	var ending: Dictionary
-	func present(_s, text, options, cb): last_text = text; last_options = options; on_pick = cb
+	func present(_s, text, options, cb, _effects = []): last_text = text; last_options = options; on_pick = cb
 	func pick(i: int): on_pick.call(i)
 	func close_panels(): on_pick = Callable()
 	func host_ritual(r): hosted = r; add_child(r)
@@ -42,7 +42,7 @@ func _ready() -> void:
 	check(Trust.level_for(0) == &"stranger" and Trust.level_for(40) == &"friend" and Trust.level_for(-41) == &"hostile", "levels")
 	Game.change_trust(&"emo_punks", 500)
 	check(Game.trust.get_value(&"emo_punks") == 100, "clamped to 100")
-	check(Game.has_unlock("area/emo_punks_rehearsal_garage") and Game.has_unlock("music/emo_punks_basement_demo"), "jumping to insider grants every level's unlocks")
+	check(Game.has_unlock("area/rehearsal_garage") and Game.has_unlock("music/basement_demo_tape"), "jumping to insider grants every level's unlocks")
 	Game.reset()
 	check(Game.unlocks.is_empty() and Game.trust.get_value(&"emo_punks") == 0, "reset clears state")
 
@@ -62,7 +62,7 @@ func _ready() -> void:
 	check(Game.trust.get_value(&"block_boys") == -7, "rivalry: block boys lose half the gain")
 	check(Game.clock.minutes == 40, "ritual used 30 minutes")
 	check(not Game.busy, "back to exploring")
-	check(Game.has_unlock("music/jpop_idol_single"), "'known' unlock granted")
+	check(Game.has_unlock("music/idol_single"), "'known' unlock granted")
 	check(SaveGame.exists(), "autosaved")
 	check(Game.pick_conversation(&"jpop_fans").id == "jpop_smalltalk", "after intro only small talk is left")
 
