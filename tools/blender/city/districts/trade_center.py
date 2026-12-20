@@ -88,10 +88,11 @@ def tc_house(b, x, y, a, w, d, rank, M, palace=False):
     b.box(x, y, SHOP_H + 0.35, w, d, zt - SHOP_H - 0.35, a, m, top=False, us=12, vs=4 * FH, u0=R.integers(4) / 4)
     # giant-order pilasters on grand fronts
     if (palace or rank <= 1) and R.random() < (0.7 if palace else 0.3):
-        n = max(3, int(w / 3.4))
-        for k in range(n + 1):
-            px, py = rot(x, y, a, -w / 2 + 0.6 + k * (w - 1.2) / n, -d / 2 - 0.2)
-            b.box(px, py, SHOP_H + 0.35, 0.7, 0.4, zt - SHOP_H - 0.35, a, M["cornice"], top=False, us=2, vs=4)
+        # on the lines between the window bays the kit cuts, never over a window
+        pw = min(0.7, kit.bay_gap(m, w, 12) * 0.8)
+        for s_ in (kit.bay_lines(m, w, 12) if pw >= 0.3 else []):
+            px, py = rot(x, y, a, -w / 2 + s_, -d / 2 - 0.2)
+            b.box(px, py, SHOP_H + 0.35, pw, 0.4, zt - SHOP_H - 0.35, a, M["cornice"], top=False, us=2, vs=4)
     # cornice: frieze + overhanging main cornice
     b.box(x, y, zt - 0.4, w + 0.3, d + 0.3, 0.4, a, M["cornice"], top=False, us=2, vs=0.4)
     b.box(x, y, zt, w + 0.9, d + 0.9, 0.6, a, M["cornice"], us=2, vs=0.6, top=M_roof, bottom=M["cornice"])

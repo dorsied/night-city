@@ -177,6 +177,29 @@ def _window_cols(L, bay, margin):
     return n, bw, margin
 
 
+def bay_lines(side, L, us=None):
+    """Positions (metres along a wall of length L) of the lines between the
+    window bays that kit.box will cut for material `side`, so columns,
+    pilasters and downpipes can sit between windows instead of over them.
+    Empty if the material has no kit Spec or the wall gets no windows."""
+    spec = SPECS.get(side)
+    if spec is None or spec.shop:
+        return []
+    bay = max(1.6, us / spec.bays) if (spec.bays and us) else spec.bay
+    n, bw, mg = _window_cols(L, bay, 0.6 if L > 6 else 0.35)
+    return [mg + k * bw for k in range(n + 1)] if n else []
+
+
+def bay_gap(side, L, us=None):
+    """Wall width left between two neighbouring windows (metres)."""
+    spec = SPECS.get(side)
+    lines = bay_lines(side, L, us)
+    if len(lines) < 2:
+        return 0.0
+    bw = lines[1] - lines[0]
+    return bw * (1.0 - (spec.win[2] - spec.win[0]))
+
+
 # --- house wall -----------------------------------------------------------------------
 def house_wall(w, z0, h, spec, front):
     """One wall face with windows; `front` = street side (gets the door)."""
