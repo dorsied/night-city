@@ -111,9 +111,9 @@ face = canvas(FW, FH, SKIN)
 face += cloud(FW, FH, 64, 8)[..., None]
 yy, xx = np.mgrid[0:FH, 0:FW]
 for sx in (-1, 1):
-    cx, cy = fpx(0.034 * sx, 1.576)
-    ex = (xx - cx) / 64.0 * sx           # -1 inner corner .. +1 outer corner
-    ey = (cy - yy) / 34.0                # up positive
+    cx, cy = fpx(0.042 * sx, 1.579)
+    ex = (xx - cx) / 68.0 * sx           # -1 inner corner .. +1 outer corner
+    ey = (cy - yy) / 36.0                # up positive
     inx = np.abs(ex) < 1
     base = np.sqrt(np.clip(1 - ex ** 2, 0, 1))
     up = 0.56 * base ** 0.45 - 0.16 * ex - 0.06      # heavy, half-lidded upper lid
@@ -132,9 +132,9 @@ for sx in (-1, 1):
     paint(face, (eye & (np.sqrt((ix / 0.15) ** 2 + (iy / 0.42) ** 2) < 1)).astype(float), (14, 26, 18))   # pupil
     shade = eye & (ey > up - 0.32)
     paint(face, shade.astype(float), (40, 50, 70), 0.45)                       # lid shadow
-    hx, hy = cx + (0.12 * sx) * 64, cy - 0.05 * 34
+    hx, hy = cx + (0.12 * sx) * 68, cy - 0.05 * 36
     paint(face, ell(FW, FH, hx, hy, 6, 8, 1.5), (255, 255, 255))               # highlight
-    paint(face, ell(FW, FH, cx - 0.2 * sx * 64, cy + 0.45 * 34, 3, 2.5, 1), (230, 255, 220), 0.9)
+    paint(face, ell(FW, FH, cx - 0.2 * sx * 68, cy + 0.45 * 36, 3, 2.5, 1), (230, 255, 220), 0.9)
     # upper lash line: thick, thicker outward, with a flick at the outer corner
     th = 0.22 + 0.22 * np.clip(ex + 0.2, 0, 1)
     lash = inx & (ey >= up - 0.04) & (ey < up + th)
@@ -144,24 +144,24 @@ for sx in (-1, 1):
     lowl = inx & (ex > -0.45) & (ey <= lo + 0.03) & (ey > lo - 0.09 - 0.06 * np.clip(ex, 0, 1))
     paint(face, lowl.astype(float), (90, 56, 60), 0.85)                         # lower lash
     for k in (0.35, 0.6, 0.82):                                                  # lower lash ticks
-        tx_, ty_ = cx + k * 64 * sx, cy - (-0.62 * math.sqrt(1 - k * k) ** 0.8 + 0.16 * k - 0.05) * 34
+        tx_, ty_ = cx + k * 68 * sx, cy - (-0.62 * math.sqrt(1 - k * k) ** 0.8 + 0.16 * k - 0.05) * 36
         paint(face, ell(FW, FH, tx_ + 2 * sx, ty_ + 4, 1.2, 4, 1), (90, 56, 60), 0.7)
     crease = inx & (ex > -0.55) & (np.abs(ey - (up + 0.62)) < 0.05)
     paint(face, crease.astype(float), (176, 120, 116), 0.7)
     # brow: thin, angled, raised a little on her left (smirk)
     bx = (xx - cx) / 66.0 * sx
-    bcurve = 1.45 + (0.16 if sx > 0 else 0) + 0.22 * (1 - (bx - 0.1) ** 2) - 0.12 * bx
-    brow = (bx > -0.85) & (bx < 1.0) & (np.abs((cy - yy) / 34.0 - bcurve) < 0.09 * (1.25 - np.abs(bx)))
+    bcurve = 1.7 + (0.16 if sx > 0 else 0) + 0.22 * (1 - (bx - 0.1) ** 2) - 0.12 * bx
+    brow = (bx > -0.85) & (bx < 1.0) & (np.abs((cy - yy) / 36.0 - bcurve) < 0.09 * (1.25 - np.abs(bx)))
     paint(face, brow.astype(float), (34, 28, 44))
-    bcx, bcy = fpx(0.046 * sx, 1.543)
+    bcx, bcy = fpx(0.054 * sx, 1.548)
     paint(face, ell(FW, FH, bcx, bcy, 40, 14, 20), (236, 150, 150), 0.32)     # blush
-    paint(face, ell(FW, FH, *fpx(0.06 * sx, 1.53), 20, 40, 20), SKIN_SH, 0.25)  # cheek plane
-nx, ny = fpx(0.0, 1.541)
+    paint(face, ell(FW, FH, *fpx(0.068 * sx, 1.535), 20, 40, 20), SKIN_SH, 0.25)  # cheek plane
+nx, ny = fpx(0.0, 1.5455)
 paint(face, ell(FW, FH, nx + 3, ny + 4, 8, 3, 2), SKIN_SH, 0.85)            # under the nose tip
-nshade = (np.abs((xx - (nx + 9)) - (ny - yy) * 0.12) < 4) & (yy > ny - 70) & (yy < ny + 2)
-paint(face, nshade.astype(float), SKIN_SH, 0.45)                             # nose bridge shadow plane
-mx, my = fpx(0.0, 1.515)
-mxs = (xx - mx) / 30.0
+nshade = (np.abs((xx - (nx + 9)) - (ny - yy) * 0.12) < 4) & (yy > ny - 40) & (yy < ny + 2)
+paint(face, nshade.astype(float), SKIN_SH, 0.22)                             # nose bridge shadow plane
+mx, my = fpx(0.0, 1.521)
+mxs = (xx - mx) / 42.0
 mline = (np.abs(mxs) < 1) & (np.abs(yy - (my - 6 * np.clip(mxs, 0, 1) ** 2 + 1.5 * mxs)) < 1.4)   # smirk
 paint(face, mline.astype(float), (140, 70, 78))
 paint(face, ell(FW, FH, mx + 2, my + 7, 17, 4.5, 3), (224, 146, 146), 0.6)   # lower lip
@@ -344,7 +344,7 @@ class Part:
             rs.append(ring(V(c) + az * rz * math.sin(la), ax, ay, rx * math.cos(la), ry * math.cos(la), n))
         self.loft(rs, cap0=tuple(V(c) - az * rz), cap1=tuple(V(c) + az * rz))
 
-    def finish(self, weights=None, smooth_angle=60, recalc=True):
+    def finish(self, weights=None, smooth_angle=180, recalc=True, subdiv=0):
         bm = self.bm
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
         if REMAP:
@@ -355,7 +355,11 @@ class Part:
         me.materials.append(self.mat)
         ob = bpy.data.objects.new(self.name, me)
         bpy.context.scene.collection.objects.link(ob)
+        if subdiv:
+            m = ob.modifiers.new("Sub", "SUBSURF"); m.levels = m.render_levels = subdiv
+            apply_mods(ob)
         set_smooth(ob, smooth_angle)
+        if os.environ.get("HOLLY_DEBUG"): print("PART", self.name, sum(len(p.vertices) - 2 for p in ob.data.polygons))
         if weights: weight(ob, **weights)
         PARTS.append(ob)
         return ob
@@ -417,8 +421,8 @@ TORSO = [  # z, rx, ry, y offset, bust, superellipse exponent  (slim, narrow sho
     (1.23, 0.102, 0.08, -0.002, 0.17, 2.5), (1.28, 0.105, 0.082, -0.002, 0.18, 2.5),
     (1.33, 0.108, 0.077, 0.0, 0.06, 2.6), (1.37, 0.114, 0.07, 0.004, 0.0, 2.8),
     (1.395, 0.102, 0.062, 0.006, 0.0, 2.6), (1.415, 0.06, 0.047, 0.008, 0.0, 2.2),
-    (1.435, 0.036, 0.036, 0.008, 0.0, 2.0), (1.47, 0.031, 0.033, 0.01, 0.0, 2.0),
-    (1.53, 0.03, 0.032, 0.012, 0.0, 2.0)]
+    (1.435, 0.036, 0.033, 0.008, 0.0, 2.0), (1.47, 0.031, 0.03, 0.01, 0.0, 2.0),
+    (1.53, 0.03, 0.029, 0.012, 0.0, 2.0)]
 TN = 24
 def torso_rings(grow=0.0, zmin=0.0, zmax=9.0):
     out = []
@@ -431,7 +435,7 @@ def torso_rings(grow=0.0, zmin=0.0, zmax=9.0):
 ALL_UPPER = ["hips", "spine", "chest", "neck", "head", "upper_arm.L", "upper_arm.R"]
 bodyp = Part("Body", M["skin"])
 bodyp.loft(torso_rings(), cap0="c", cap1="c", u_tile=2, v_tile=2)
-bodyp.finish(dict(bones=ALL_UPPER))
+bodyp.finish(dict(bones=ALL_UPPER), subdiv=1)
 
 # arm radii (rx along the palm normal, ry front/back): deltoid, biceps, elbow, forearm muscle, wrist
 UPPER = [(0.0, 0.046, 0.046), (0.1, 0.05, 0.048), (0.3, 0.042, 0.045), (0.5, 0.04, 0.044),
@@ -446,7 +450,7 @@ for s, a in ARM.items():
     rs += [ring(a["el"].lerp(wr, t), pn, WY, rx, ry, AN) for t, rx, ry in FORE]
     arm = Part(f"Arm.{s}", M["skin"])
     arm.loft(rs, cap0="c", cap1="c")
-    arm.finish(dict(bones=["chest", f"upper_arm.{s}", f"forearm.{s}", f"hand.{s}"]))
+    arm.finish(dict(bones=["chest", f"upper_arm.{s}", f"forearm.{s}", f"hand.{s}"]), subdiv=1)
     hand = Part(f"Hand.{s}", M["skin"])
     nails = Part(f"Nails.{s}", M["nail"])
     palm = [(0.0, 0.015, 0.022), (0.03, 0.016, 0.031), (0.06, 0.015, 0.034), (0.085, 0.012, 0.033), (0.092, 0.009, 0.028)]
@@ -471,60 +475,120 @@ for s, a in ARM.items():
         p = p + tdir * ln; rs.append(ring(p, *frame(tdir), r, r * 0.9, 6))
         tdir = (tdir + pn * 0.32).normalized()
     hand.loft(rs, cap0="c", cap1=tuple(p + tdir * 0.007))
-    hand.finish(dict(rigid=f"hand.{s}"))
+    hand.finish(dict(rigid=f"hand.{s}"), subdiv=1)
     nails.finish(dict(rigid=f"hand.{s}"), smooth_angle=40)
 
 # =============================================================================
-# head: sculpted anime head with planar face UVs (base layout, scaled by remap)
+# head: built from the measured side profile (Holly_side.png) and front widths
+# (Holly_front.jpeg). Units are reference pixels (head = 126 px, chin bottom = 0);
+# xr = forward position in the side view, X = half width in the front view.
+#   side profile, up from the chin:  chin front 3.5 px, lower lip 20, mouth 23.5,
+#   upper lip 28, nose tip 40 (7.5 px proud of the face, slightly upturned),
+#   eyes 58, brow 72; jaw angle 52 px behind the chin at 17 px up; ear centre
+#   67 px behind the chin at 50 px up; skull back 120 px behind the brow.
+#   front widths: chin 6 px, jaw 38 px at 10 up, cheeks 96 px at the eyes,
+#   eye centres 50 px apart, eyes 26 px wide.
 # =============================================================================
-HC = V((0, 0.0, 1.585)); HR = V((0.074, 0.088, 0.105))
-def gauss(dx, dz, sx, sz): return math.exp(-(dx / sx) ** 2 - (dz / sz) ** 2)
-def head_point(lat, lon):
-    px, py, pz = math.cos(lat) * math.sin(lon), -math.cos(lat) * math.cos(lon), math.sin(lat)
-    x, y, z = px * HR.x, py * HR.y, pz * HR.z
-    k = max(0.0, -pz)
-    # defined jaw: cheeks hold their width, then an angle and a taper to a small chin
-    jaw = 1 - 0.1 * min(k, 0.5) / 0.5 if k < 0.5 else 0.9 - 0.52 * ((k - 0.5) / 0.5) ** 1.15
-    x *= jaw
-    if py > 0 and pz < -0.25: y *= 1 - 0.45 * ((-pz - 0.25) / 0.75) ** 1.2
-    if py < 0: y *= 1 - 0.07 * k ** 2
-    if pz > 0.2: x *= 1 + 0.04 * pz
-    wz = HC.z + z
-    if py < 0:
-        front = (-py) ** 3
-        for sx in (-1, 1):
-            y += 0.0045 * gauss(x - 0.034 * sx, wz - 1.576, 0.017, 0.011) * front    # eye sockets
-            y -= 0.0025 * gauss(x - 0.03 * sx, wz - 1.601, 0.02, 0.006) * front     # brow ridge
-            y -= 0.0045 * gauss(x - 0.05 * sx, wz - 1.553, 0.012, 0.012) * front    # cheekbones
-        if wz > 1.537:                                                              # nose bridge -> tip
-            ramp = smooth(1.585, 1.545, wz)
-            y -= 0.012 * ramp * math.exp(-(x / (0.004 + 0.0045 * ramp)) ** 2) * front
-        else:
-            y -= 0.012 * math.exp(-((1.537 - wz) / 0.005) ** 2) * math.exp(-(x / 0.0085) ** 2) * front
-        y -= 0.003 * gauss(x, wz - 1.52, 0.012, 0.004) * front       # upper lip
-        y -= 0.0035 * gauss(x, wz - 1.508, 0.011, 0.005) * front     # lower lip
-        y += 0.0015 * gauss(x, wz - 1.514, 0.014, 0.0015) * front    # mouth line
-        y -= 0.006 * gauss(x, wz - 1.485, 0.013, 0.008) * front      # chin point
-    return HC + V((x, y, z))
+U_ = 0.21 / 126.0                    # base metres per reference pixel
+CHIN_Z, MID_X, Y_OFF = 1.482, 420.0, -0.005
+def tab(rows):
+    hs = np.array([r[0] for r in rows], float); vs = np.array([r[1] for r in rows], float)
+    fine = np.linspace(hs[0], hs[-1], 400)
+    # smooth (monotone-ish) interpolation: linear then a light box blur
+    lin = np.interp(fine, hs, vs)
+    k = 9; sm = np.convolve(np.pad(lin, k, mode='edge'), np.ones(2 * k + 1) / (2 * k + 1), mode='same')[k:-k]
+    return lambda h: float(np.interp(h, fine, sm))
+FRONT = tab([(0, 459), (3.5, 465.5), (8, 469.5), (13.5, 472), (20, 474.5), (28, 476.5), (34, 478),
+             (45, 478.5), (60, 479), (72, 479.5), (86, 478), (100, 474), (112, 465), (120, 450), (126, 428)])
+BACK = tab([(0, 456), (4, 447), (10, 432), (17, 413), (25, 398), (35, 374), (45, 364), (60, 359),
+            (80, 360), (100, 369), (112, 384), (120, 401), (126, 428)])
+WIDTH = tab([(0, 5), (4, 12), (10, 19), (17, 28), (25, 36), (35, 42.5), (45, 46), (57, 48), (75, 49),
+             (95, 47.5), (110, 41), (120, 29), (126, 4)])
+SMAX = tab([(0, -0.75), (17, -0.6), (30, -0.25), (45, -0.1), (80, -0.1), (126, 0.0)])   # widest point
+EXF = tab([(0, 1.5), (12, 1.5), (25, 1.7), (40, 2.4), (80, 2.4), (126, 2.0)])          # front: V chin -> flat face
+EXB = tab([(0, 3.2), (17, 3.2), (35, 2.2), (60, 2.0), (126, 2.0)])                      # back: square jaw -> round skull
 
-NLAT, NLON = 40, 56
+def sect(h):
+    f, b = FRONT(h), BACK(h)
+    return f, b, WIDTH(h), SMAX(h), EXF(h), EXB(h)
+
+def s_of(xr, f, b): return (xr - (f + b) / 2) / max((f - b) / 2, 1e-6)
+
+def half_width(xr, h):
+    f, b, w, sm, ef, eb = sect(h)
+    s = s_of(xr, f, b)
+    if abs(s) >= 1: return -1.0
+    q = (s - sm) / (1 - sm) if s >= sm else (sm - s) / (1 + sm)
+    e = ef if s >= sm else eb
+    return w * max(0.0, 1 - q ** e) ** (1 / e)
+
+def inside(X, xr, h):
+    if h <= 0 or h >= 126: return False
+    return abs(X) < half_width(xr, h)
+
+def gss(v, c, s): return math.exp(-((v - c) / s) ** 2)
+NOSE_A = tab([(31, 0), (34.5, 2.6), (37.5, 6.4), (40, 7.6), (43, 6.6), (48, 3.0), (55, 1.0), (63, 0.2), (68, 0)])
+NOSE_W = tab([(31, 5.5), (40, 6.5), (48, 5.0), (68, 4.0)])
+P0 = (0.0, 418.0, 58.0)
+def head_px(lat, lon):
+    d = (math.cos(lat) * math.sin(lon), math.cos(lat) * math.cos(lon), math.sin(lat))
+    lo, hi = 0.0, 130.0
+    for _ in range(26):
+        m = (lo + hi) / 2
+        if inside(P0[0] + d[0] * m, P0[1] + d[1] * m, P0[2] + d[2] * m): lo = m
+        else: hi = m
+    X, xr, h = (P0[i] + d[i] * lo for i in range(3))
+    f, b, w, sm, ef, eb = sect(min(max(h, 0.01), 125.99))
+    s = s_of(xr, f, b)
+    fw = smooth(0.25, 0.85, s)                              # front of the face
+    ax = abs(X)
+    bump = NOSE_A(h) * math.exp(-(X / NOSE_W(h)) ** 2)      # small, upturned nose
+    bump += 1.1 * gss(h, 27.0, 2.6) * gss(X, 0, 8.5)        # upper lip
+    bump += 1.0 * gss(h, 20.5, 2.4) * gss(X, 0, 8.0)        # lower lip
+    bump -= 0.9 * gss(h, 16.5, 2.0) * gss(X, 0, 9.0)        # dip under the lip
+    bump += 0.8 * gss(h, 8.0, 3.5) * gss(X, 0, 6.5)         # chin pad
+    bump -= 2.0 * gss(h, 57.0, 6.5) * gss(ax, 25.0, 10.0)   # eye sockets
+    bump += 0.9 * gss(h, 70.0, 3.5) * gss(ax, 20.0, 14.0)   # brow ridge
+    xr += bump * fw
+    side = 1.6 * gss(h, 47.0, 7.0) * gss(s, 0.35, 0.25) - 1.0 * gss(h, 76.0, 8.0) * gss(s, 0.4, 0.25)
+    X = math.copysign(ax + side, X) if ax > 1e-6 else X     # cheekbones out, temples in
+    return X, xr, h
+
+def px_to_base(X, xr, h): return V((X * U_, -(xr - MID_X) * U_ + Y_OFF, CHIN_Z + h * U_))
+
+# head centre / radii for the hair shell and hat (fit around the new skull)
+HC = V((0, -0.004, 1.585)); HR = V((0.082, 0.1, 0.107))
+
+NLAT, NLON = 58, 76
+def lon_at(j):                                    # denser around the face
+    t = 2 * j / NLON - 1
+    return math.pi * (0.5 * t + 0.5 * t ** 3)
 head = Part("Head", M["face"], head=True)
-rings_h = [[head_point(-math.pi / 2 + math.pi * (k + 1) / (NLAT + 1), TAU * j / NLON - math.pi) for j in range(NLON)]
+rings_h = [[px_to_base(*head_px(-math.pi / 2 + math.pi * (k + 1) / (NLAT + 1), lon_at(j))) for j in range(NLON)]
            for k in range(NLAT)]
-hf = head.loft(rings_h, cap0=tuple(HC + V((0, 0.03, -0.1))), cap1=tuple(HC + V((0, 0, HR.z))))
+hf = head.loft(rings_h, cap0=tuple(px_to_base(*head_px(-math.pi / 2, 0))),
+               cap1=tuple(px_to_base(*head_px(math.pi / 2, 0))))
 for f in hf:   # planar projection on the front of the face, plain skin elsewhere
     c = f.calc_center_median()
     for l in f.loops:
         p = l.vert.co
-        if c.y < HC.y - 0.035: l[head.uv].uv = ((p.x - FX0) * FS / FW, 1 - (FZ1 - p.z) * FS / FH)
+        if c.y < -0.045: l[head.uv].uv = ((p.x - FX0) * FS / FW, 1 - (FZ1 - p.z) * FS / FH)
         else: l[head.uv].uv = (0.04, 0.96)
-head.finish(dict(rigid="head"), smooth_angle=80)
+head.finish(dict(rigid="head"), smooth_angle=180)
+
 ear = Part("Ears", M["skin"], head=True)
+EAR_XR, EAR_H = 395.0, 50.0                       # measured: 67 px behind the chin, 50 px up
 for sx in (-1, 1):
-    c = HC + V((0.07 * sx, 0.012, -0.012))
-    ear.loft([ring(c + V((0.006 * sx * t, 0, 0)), WY, V((0, 0, 1)), 0.012 * (1 - 0.3 * t), 0.02 * (1 - 0.3 * t), 8)
-              for t in (0, 1)], cap0="c", cap1="c")
-ear.finish(dict(rigid="head"))
+    X0 = half_width(EAR_XR, EAR_H)
+    c = px_to_base(X0 * sx, EAR_XR, EAR_H)
+    out = V((sx, 0, 0))
+    tilt = Matrix.Rotation(math.radians(-14 * sx), 3, 'X')        # top leans back
+    ay_, az_ = tilt @ V((0, 1, 0)), tilt @ V((0, 0, 1))
+    rs = []
+    for t, k, o in ((0.0, 0.85, -0.004), (0.35, 1.0, 0.002), (0.7, 0.96, 0.0045), (1.0, 0.7, 0.0055)):
+        rs.append(ring(c + out * o + ay_ * 0.002 * t, ay_, az_, 0.0085 * k, 0.0155 * k, 14, 2.2))
+    ear.loft(rs, cap0="c", cap1=tuple(c + out * 0.0035 + ay_ * 0.002))   # cupped: centre sunk in
+ear.finish(dict(rigid="head"), smooth_angle=180)
 
 # =============================================================================
 # hair: scalp cap + fewer, thicker layered clumps with sharp tips
@@ -579,8 +643,8 @@ for i, lon in enumerate(range(110, 255, 18)):
 for lon in range(125, 245, 30):
     clump(lon, 64, lon + 10, -34, 0.05, out=0.04, bulge=0.035, twist=-0.35)    # back, upper layer
 for i, lon in enumerate(range(0, 360, 45)):
-    clump(lon, 84, lon + 18, -2 + 8 * (i % 2), 0.045, out=0.04, bulge=0.004, twist=0.4)   # puff under the hat
-hairm.finish(dict(rigid="head"), smooth_angle=75)
+    clump(lon, 84, lon + 18, -8 + 6 * (i % 2), 0.045, out=0.012, bulge=0.004, twist=0.4)   # puff under the hat
+hairm.finish(dict(rigid="head"), subdiv=1)
 
 # =============================================================================
 # cowboy hat (measured: brim ~2.2 heads wide, crown 1.2 heads): dented crown,
@@ -600,7 +664,7 @@ hatm = Part("Hat", M["hat"], head=True)
 prof = [(CR, 0.0), (CR, 0.03), (CR * 0.97, 0.06), (CR * 0.915, 0.09), (CR * 0.83, 0.108), (CR * 0.64, 0.118), (CR * 0.34, 0.123)]
 hatm.loft([[crown_pt(r, z, TAU * j / HN) for j in range(HN)] for r, z in prof],
           cap1=tuple(HAT_TILT @ (HB + V((0, 0, 0.096)))), u_tile=3)
-hatm.finish(dict(rigid="head"), smooth_angle=50)
+hatm.finish(dict(rigid="head"), smooth_angle=75)
 brim = Part("HatBrim", M["hat"], head=True)
 brim_rings = []
 for k in range(7):
@@ -735,7 +799,7 @@ for i in range(56):                       # rounded tufts
     c = p + n_ * (0.017 + 0.004 * R.random())
     az = n_; ax = tng; ay = az.cross(ax).normalized()
     furm.blob(c, ax, ay, az, rr_ * 1.2, rr_, rr_ * 0.6, n=10, rings=4)
-furm.finish(dict(bones=["chest", "neck", "upper_arm.L", "upper_arm.R"], power=3), smooth_angle=85)
+furm.finish(dict(bones=["chest", "neck", "upper_arm.L", "upper_arm.R"], power=3))
 
 # =============================================================================
 # pants (bootcut, seams, knee + ankle folds), boots, belt, holster + revolver
@@ -778,7 +842,7 @@ for s, x in (("L", 1), ("R", -1)):
         y = f0.y + dy * FK; b_ = zb(y); h = (top_ - b_) / 2
         rs.append(ring((f0.x, y, b_ + h), V((1, 0, 0)), V((0, 0, 1)), hw, h, 12, 3.0))
     bt.loft(rs, cap0="c", cap1=(f0.x, f0.y - 0.18 * FK, 0.024))
-    bt.finish(dict(bones=[f"shin.{s}", f"foot.{s}"]), smooth_angle=55)
+    bt.finish(dict(bones=[f"shin.{s}", f"foot.{s}"]), smooth_angle=70)
     so = Part(f"Sole.{s}", M["sole"])
     so.loft([ring((f0.x, f0.y + dy * FK, zb(f0.y + dy * FK) - 0.004), V((1, 0, 0)), V((0, 0, 1)), hw + 0.004, 0.006, 8, 4)
              for dy, hw, _ in secs[1:]], cap0="c", cap1=(f0.x, f0.y - 0.184 * FK, 0.02))
@@ -1052,7 +1116,8 @@ if TURNAROUND:
          "holly-turnaround.png")
     guitar.hide_render = True
     hz = remap(V((0, 0, 1.585)), True).z
-    save(np.concatenate([shot(V((0, 0, hz)), ang, 0.32, 700, 700, elev=5) for ang in (0, 30)], axis=1), "holly-face.png")
+    fz = remap(px_to_base(0, 420, 52), True).z
+    save(np.concatenate([shot(V((0, 0, fz)), ang, 0.27, 600, 640, elev=2) for ang in (0, 35, 90)], axis=1), "holly-face.png")
     save(shot(V((0, 0, hz - 0.12)), 35, 0.62, 800, 900, elev=6), "holly-bust.png")
     # overlay: the front reference scaled by head height (126 px = 0.18 m), chin to chin
     ref = bpy.data.images.load(os.path.join(REF, "Holly_front.jpeg"))
@@ -1068,4 +1133,13 @@ if TURNAROUND:
     over = refpx.copy()
     over[..., :3] = refpx[..., :3] * (1 - 0.5 * a_) + mpx[..., :3] * 0.5 * a_
     save(over, "holly-overlay.png")
+    # side overlay: Holly_side.png at the same scale, chin front (462, 237.5) on the model's chin
+    side = bpy.data.images.load(os.path.join(REF, "Holly_side.png")); sw, sh_ = side.size
+    spx = np.array(side.pixels[:], dtype=np.float32).reshape(sh_, sw, 4)
+    cf = remap(px_to_base(0, 462, 3.5), True)
+    mpx = shot(V((0, cf.y + (462 - sw / 2) * mpp, cf.z - (sh_ / 2 - 237.5) * mpp)), 90, sh_ * mpp, sw, sh_)
+    a_ = mpx[..., 3:4]
+    over = spx.copy()
+    over[..., :3] = spx[..., :3] * (1 - 0.5 * a_) + mpx[..., :3] * 0.5 * a_
+    save(over, "holly-overlay-side.png")
     print("HOLLY renders written")
