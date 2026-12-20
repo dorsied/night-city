@@ -1,37 +1,38 @@
 extends Node3D
 ## Swaps the city's flat Blender ground materials (tiny 32 px pixel textures
-## that read as Roblox baseplates) for assets/shaders/ground.gdshader: real
-## tiling asphalt / paving / concrete / grass / roof detail in world space,
-## tinted with the original material's colour so every district keeps its
-## palette. Textures come from tools/textures/make_ground_textures.py.
-## Rebuilding a district .glb needs no extra step: materials are matched by name.
+## that read as Roblox baseplates) for assets/shaders/ground.gdshader with
+## photo-scanned CC0 PBR sets from Poly Haven (assets/textures/pbr, fetched
+## by tools/textures/fetch_polyhaven.py) at real-world scale, keeping a hint of
+## each district's colour. Matched by Blender material name, so rebuilding a
+## district .glb needs no extra step.
 
 @export var city: Node3D
 
-const DIR := "res://assets/textures/ground/"
+const PBR := "res://assets/textures/pbr/"
+const MACRO := "res://assets/textures/ground/macro.png"
 const SHADER := preload("res://assets/shaders/ground.gdshader")
 
-## Blender material name -> [kind, tile metres, puddles]
+## Blender material name -> [texture set, tile metres, puddles, tint amount]
 const KINDS := {
-	&"Asphalt": [&"asphalt", 4.0, 0.55], &"NO_Asphalt": [&"asphalt", 4.0, 0.55],
-	&"ST_CrackedAsphalt": [&"asphalt", 4.0, 0.7], &"NA_Road": [&"asphalt", 4.0, 0.4],
-	&"Paving": [&"paving", 4.0, 0.3], &"FU_Paving": [&"paving", 3.0, 0.3],
-	&"KG_LanePaving": [&"paving", 2.5, 0.35], &"FU_Walk": [&"paving", 4.0, 0.25],
-	&"WH_Stone": [&"paving", 5.0, 0.2],
-	&"NO_SkateConcrete": [&"concrete", 6.0, 0.3], &"NO_RawConcrete": [&"concrete", 6.0, 0.35],
-	&"BS_Concrete": [&"concrete", 6.0, 0.4], &"NO_Lot": [&"concrete", 6.0, 0.5],
-	&"RB_Yard": [&"concrete", 6.0, 0.5], &"NO_Yard": [&"concrete", 6.0, 0.45],
-	&"Embankment": [&"concrete", 5.0, 0.0],
-	&"Grass": [&"grass", 3.0, 0.0], &"WH_Lawn": [&"grass", 3.0, 0.0],
-	&"NA_ForestFloor": [&"grass", 3.0, 0.0], &"FU_RoofGarden": [&"grass", 3.0, 0.0],
-	&"RoofFlat": [&"roof", 4.0, 0.15],
+	&"Asphalt": [&"asphalt", 3.0, 0.55, 0.1], &"NO_Asphalt": [&"asphalt", 3.0, 0.55, 0.1],
+	&"ST_CrackedAsphalt": [&"asphalt", 3.0, 0.7, 0.15], &"NA_Road": [&"asphalt", 3.0, 0.4, 0.1],
+	&"Paving": [&"paving", 2.5, 0.3, 0.15], &"FU_Paving": [&"plaza_tiles", 3.0, 0.3, 0.35],
+	&"FU_Walk": [&"paving", 2.5, 0.25, 0.25],
+	&"KG_LanePaving": [&"cobble", 2.0, 0.35, 0.2], &"WH_Stone": [&"cobble", 2.5, 0.2, 0.2],
+	&"NO_SkateConcrete": [&"concrete", 3.0, 0.3, 0.2], &"NO_RawConcrete": [&"concrete", 3.0, 0.35, 0.1],
+	&"BS_Concrete": [&"concrete", 3.0, 0.4, 0.1], &"NO_Lot": [&"concrete", 3.0, 0.5, 0.1],
+	&"RB_Yard": [&"concrete", 3.0, 0.5, 0.1], &"NO_Yard": [&"concrete", 3.0, 0.45, 0.1],
+	&"Embankment": [&"concrete", 3.0, 0.0, 0.1],
+	&"Grass": [&"grass", 2.5, 0.0, 0.1], &"WH_Lawn": [&"grass", 2.5, 0.0, 0.1],
+	&"NA_ForestFloor": [&"grass", 2.5, 0.0, 0.2], &"FU_RoofGarden": [&"grass", 2.5, 0.0, 0.1],
+	&"RoofFlat": [&"roof_gravel", 3.0, 0.15, 0.1],
 }
 
 var _cache := {}   # original material -> ShaderMaterial
 
 
 func _ready() -> void:
-	var macro: Texture2D = load(DIR + "macro.png")
+	var macro: Texture2D = load(MACRO)
 	for mi in (city if city else self).find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if m.mesh == null:
@@ -46,17 +47,17 @@ func _ready() -> void:
 
 
 func _make(src: Material, spec: Array, macro: Texture2D) -> ShaderMaterial:
-	var kind: StringName = spec[0]
+	var dir: String = PBR + String(spec[0]) + "/"
 	var sm := ShaderMaterial.new()
 	sm.shader = SHADER
-	sm.set_shader_parameter("detail_tex", load(DIR + "%s_albedo.png" % kind))
-	sm.set_shader_parameter("normal_tex", load(DIR + "%s_normal.png" % kind))
+	sm.set_shader_parameter("albedo_tex", load(dir + "albedo.jpg"))
+	sm.set_shader_parameter("normal_tex", load(dir + "normal.jpg"))
+	sm.set_shader_parameter("arm_tex", load(dir + "arm.jpg"))
 	sm.set_shader_parameter("macro_tex", macro)
 	sm.set_shader_parameter("tint", _tint(src))
 	sm.set_shader_parameter("tile_m", spec[1])
 	sm.set_shader_parameter("puddles", spec[2])
-	# tile joints are drawn strongly in the texture; soften them on paving
-	sm.set_shader_parameter("detail_contrast", 0.7 if kind == &"paving" else 1.0)
+	sm.set_shader_parameter("tint_amount", spec[3])
 	return sm
 
 
