@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/npc.gd" id="script"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/holly.glb" id="model"]
+
+[sub_resource type="CapsuleShape3D" id="Shape_body"]
+radius = 0.3
+height = 1.85
+
+[node name="Holly" type="StaticBody3D" groups=["npcs"]]
+script = ExtResource("script")
+display_name = "Holly"
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.925, 0)
+shape = SubResource("Shape_body")
+
+[node name="Model" parent="." instance=ExtResource("model")]
