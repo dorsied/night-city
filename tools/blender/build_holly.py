@@ -24,7 +24,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "assets", "models")
 SRC = os.path.join(OUT, "source")
 REF = os.path.join(ROOT, "references", "Characters", "Holly")
-TURNAROUND = "--turnaround" in sys.argv
+TURNAROUND = False   # the old renders showed the retired v4 model
 
 reset()
 R = np.random.default_rng(11)
@@ -1058,15 +1058,12 @@ guitar = join(list(PARTS), "Holly_Guitar")
 # =============================================================================
 # save + export
 # =============================================================================
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SRC, "holly.blend"))
+# Holly herself now comes from tools/blender/holly/build.py; this script only exports the guitar.
 def export_sel(objs, path, animations):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True,
                               export_animations=animations, export_image_format='AUTO', export_yup=True)
-rig.animation_data.action = act
-export_sel([rig, body], os.path.join(OUT, "characters", "holly.glb"), True)
-rig.animation_data.action = None
 export_sel([guitar], os.path.join(OUT, "characters", "holly_guitar.glb"), False)
 tris = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
 zs = [v.co.z for v in body.data.vertices]
