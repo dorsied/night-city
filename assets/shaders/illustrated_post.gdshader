@@ -135,7 +135,10 @@ void fragment() {
 	col *= 1.0 + warm_cool * temp * vec3(0.12, 0.02, -0.12) * smoothstep(0.0, 0.08, lum);
 	lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
 	col = max(mix(vec3(lum), col, saturation), vec3(0.0));
-	col = max((col - 0.18) * contrast + 0.18, vec3(0.0));
+	// Contrast as a power curve around mid grey. A linear (col - 0.18) * c + 0.18
+	// clips everything under 0.013 to pure black, and in Forward+ (where this
+	// runs on linear light, before the tonemapper) that is most of the night.
+	col = 0.18 * pow(max(col, vec3(0.0)) / 0.18, vec3(contrast));
 
 	// --- vignette and grain ---------------------------------------------------
 	float v = 1.0 - smoothstep(0.2, 0.85, length(from_center * vec2(1.0, VIEWPORT_SIZE.y / VIEWPORT_SIZE.x) * 1.4));

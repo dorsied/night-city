@@ -239,7 +239,7 @@ def fu_ad(b, x, y, a, w, d, h, rate, front_len, wide_ok):
 
 def tree_soft(p, x, y, z, s, leaf):
     p.cyl(x, y, z, 0.2 * s, 2.0 * s, M_bark, segs=4)
-    p.sphere(x, y, z + 3.0 * s, 1.7 * s, leaf, segs=6, rings=3, scale=(1, 1, 0.8))
+    p.crown(x, y, z + 3.0 * s, 1.7 * s, leaf)
 
 
 def build():
@@ -278,7 +278,7 @@ def build():
     for m_, (wc, band), kw in zip(facs.m, WALLS, FS):
         kit.register(m_, kit.Spec(wall=wc, band=band, storey=3.4, lit=0.35, **kw))
     for m_, col in zip(shops, [(255, 240, 220), (220, 255, 240), (255, 220, 240)]):
-        kit.register(m_, kit.Spec(wall=(236, 230, 234), shop=True, shop_light=col))
+        kit.register(m_, kit.Spec(wall=(236, 230, 234), shop=True, shop_light=col, signs="furry"))
     M = dict(garden=roof_g, planter=ptex("FU_PlanterStone", (232, 226, 222), 6), ac=ptex("FU_ACMetal", (220, 222, 226), 6),
              grille=ptex("FU_GrilleMetal", (60, 62, 70), 4), solar=mat("FU_SolarGlass", color=(40, 52, 86), rough=0.15, metal=0.3),
              bench=ptex("FU_BenchWood", (176, 130, 96), 8), bin=ptex("FU_BinMetal", (150, 210, 200), 4),
@@ -365,7 +365,7 @@ def build():
                 if t - last < 9 or not pip(q, POLY[name]) or any(pip(q, fp) or dedge(q, fp) < 2.6 for fp in fronts) \
                         or any(math.dist(q, l_) < 2.5 for l_ in lamps): continue
                 tree_soft(p, *q, 0.15, R.uniform(0.75, 0.9), leaves[int(t / 13) % 2]); last = t
-    street_lamps(p, blocks, M_neon["lav"], every=24, max_rank=1)
+    street_lamps(p, blocks, M_neon["lav"], every=22, max_rank=2)
     # --- convention park (furry_type_shi.jpg): lawn, plaza, the bean, stage, booths, mascot
     x, y = pk
     p.cyl(x, y, 0, 52, 0.35, M_grass, segs=24, us=8, vs=8)

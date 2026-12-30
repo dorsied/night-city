@@ -18,7 +18,7 @@ sky = SubResource("Sky_night")
 ambient_light_source = 3
 ambient_light_color = Color(0.19, 0.22, 0.33, 1)
 ambient_light_sky_contribution = 0.3
-ambient_light_energy = 0.52
+ambient_light_energy = 1.9
 reflected_light_source = 2
 tonemap_mode = 4
 tonemap_exposure = 1.0
@@ -96,7 +96,7 @@ environment = SubResource("Env_night")
 [node name="MoonLight" type="DirectionalLight3D" parent="SubViewportContainer/SubViewport/World" unique_id=589230313 groups=["graphics"]]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 20, 0)
 light_color = Color(0.68, 0.76, 0.94, 1)
-light_energy = 0.13
+light_energy = 0.3
 light_volumetric_fog_energy = 0.3
 light_angular_distance = 0.6
 shadow_enabled = true

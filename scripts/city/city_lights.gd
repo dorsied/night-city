@@ -29,7 +29,7 @@ const SOURCES := [
 	["WH_Cold", &"lamp", 4.0, 11.0, 2.5],
 	["NO_Fire", &"lamp", 4.0, 9.0, 3.0],
 	["K_ShopGlass_", &"shop", 1.4, 8.0, 14.0],
-	["K_Sign_", &"shop", 1.3, 7.0, 8.0],
+	["K_SignText_", &"shop", 1.3, 7.0, 8.0],
 ]
 
 ## Pieces of the same kind closer than this are one light (lantern strings,

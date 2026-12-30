@@ -554,7 +554,7 @@ def build():
                 bin_(p, bx, by, a + R.uniform(-0.3, 0.3), M)
     utility_poles(p, blocks, slots, excl, M)
     # sodium lamps, sparse: dark gaps between orange pools of light
-    street_lamps(p, blocks, sodium, every=34, max_rank=1)
+    street_lamps(p, blocks, sodium, every=28, max_rank=2)
     for k, (px_, py_) in enumerate(CRANES):   # tower cranes over the building sites (only tall things here)
         crane(b, p, *W(px_, py_), 48, M, jib_a=(0.3, 2.6)[k])
     # --- arena: wide plaza, moat ring, low dome, glowing band, four causeways, community banners

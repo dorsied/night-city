@@ -30,6 +30,18 @@ vec3 room_tint(float seed) {
 	return mix(col, c, step(0.88, seed));
 }
 
+// shop wall: shelf boards with rows of coloured goods between them
+vec3 goods(vec3 wall, vec2 p, float seed) {
+	vec2 q = vec2(p.x * 7.0, p.y * 2.5 + 0.2);
+	vec2 c = floor(q);
+	vec2 f = fract(q);
+	float r = h1(c.x * 1.7 + c.y * 13.0 + seed * 50.0);
+	float item = step(0.25, r) * step(f.y, 0.3 + 0.45 * fract(r * 7.0)) * step(0.1, f.x) * step(f.x, 0.9);
+	vec3 paint = 0.3 + 0.2 * cos(6.28 * (fract(r * 31.0) + vec3(0.0, 0.33, 0.67)));
+	vec3 col = mix(wall * 0.7, paint, item * 0.7);
+	return mix(col, wall * 0.3, step(0.9, f.y));
+}
+
 void fragment() {
 	vec2 uv = UV;
 	float seed = COLOR.r;
@@ -49,7 +61,8 @@ void fragment() {
 	float t = min(min(tx, ty), tz);
 	vec3 hit = ro + rd * t;
 
-	vec3 tint = shop ? shop_light : room_tint(seed);
+	// shop walls are pale: the light already carries the shop colour
+	vec3 tint = shop ? mix(shop_light, vec3(0.8), 0.65) : room_tint(seed);
 	vec3 col;
 	float shade;
 	if (t == tz) {
@@ -58,11 +71,7 @@ void fragment() {
 		float band = smoothstep(0.02, 0.0, abs(hit.y - (0.1 + 0.4 * h1(seed + 3.0)))) ;
 		col = mix(col, col * 0.5, band * 0.6);
 		if (shop) {
-			// shelves with goods
-			float sh = step(0.85, fract(hit.y * 2.5 + 0.2));
-			float goods = step(0.5, h1(floor(hit.x * 6.0) + floor(hit.y * 2.5) * 13.0 + seed * 50.0));
-			col = mix(col, col * vec3(0.5, 0.6, 0.9) * 1.4, goods * (1.0 - sh) * 0.5);
-			col *= 1.0 - sh * 0.5;
+			col = goods(col, hit.xy, seed);
 		} else if (h1(seed + 7.0) > 0.6) {
 			// a frame on the wall
 			vec2 q = abs(hit.xy - vec2(h1(seed) - 0.5, 0.2));
@@ -75,6 +84,9 @@ void fragment() {
 		shade = rd.y < 0.0 ? 0.6 : 1.0;
 	} else {
 		col = tint * 0.7;   // side walls
+		if (shop) {
+			col = goods(col, hit.zy, seed + 0.37);
+		}
 		shade = 0.65;
 	}
 	// ceiling lamp falloff from the room centre top
