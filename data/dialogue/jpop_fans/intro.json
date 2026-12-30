@@ -1,7 +1,7 @@
 {
   "id": "jpop_intro",
   "community": "jpop_fans",
-  "speaker": "Mika",
+  "speaker": "Holly",
   "priority": 10,
   "requires": {
     "not_flags": [

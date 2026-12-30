@@ -49,7 +49,7 @@ Move a spot by moving its node in the editor.
 | Spot | District | Why |
 |---|---|---|
 | Dorm (spawn, save point) | Lil Sapporo, start of Odori park | calm student area, central |
-| J-pop fans (+ Mika) | Lil Sapporo, Odori park fountain | Japanese district |
+| J-pop fans (+ Holly) | Lil Sapporo, Odori park fountain | Japanese district |
 | Emo-punks | New Otso skate plaza | skate plaza + graffiti walls |
 | Boys from the block | Bullshit courtyards | panel-block microrayon, garages |
 | Opium | Kitaygorod gate | darkest, black-glass district |

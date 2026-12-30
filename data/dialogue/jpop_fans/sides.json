@@ -1,7 +1,7 @@
 {
   "id": "jpop_sides",
   "community": "jpop_fans",
-  "speaker": "Mika",
+  "speaker": "Holly",
   "priority": 5,
   "requires": {
     "min_trust": {

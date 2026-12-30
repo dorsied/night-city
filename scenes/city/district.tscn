@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://c4ktv4rp2uhmv" path="res://scripts/community_spot.gd" id="1_iyny0"]
 [ext_resource type="PackedScene" path="res://scenes/city/arcade_building.tscn" id="2_d8cvc"]
-[ext_resource type="PackedScene" path="res://scenes/npcs/npc_mika.tscn" id="3_7nijg"]
+[ext_resource type="PackedScene" path="res://scenes/npcs/holly.tscn" id="3_7nijg"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mnc7l"]
 resource_name = "asphalt"
@@ -3424,7 +3424,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.03, 7.5)
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_60qwl")
 
-[node name="Mika" parent="JPop" unique_id=1647880168 instance=ExtResource("3_7nijg")]
+[node name="Holly" parent="JPop" unique_id=1647880168 instance=ExtResource("3_7nijg")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 7)
 
 [node name="StreetLights" type="Node3D" parent="." unique_id=1888718537]

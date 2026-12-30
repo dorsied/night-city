@@ -10,6 +10,7 @@ height = 1.85
 [node name="Holly" type="StaticBody3D" groups=["npcs"]]
 script = ExtResource("script")
 display_name = "Holly"
+community_id = &"jpop_fans"
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.925, 0)

@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://scripts/city/city_look.gd" id="look"]
 [ext_resource type="Script" path="res://scripts/city/city_lights.gd" id="lights"]
 [ext_resource type="Script" path="res://scripts/community_spot.gd" id="spot"]
-[ext_resource type="PackedScene" path="res://scenes/npcs/npc_mika.tscn" id="mika"]
+[ext_resource type="PackedScene" path="res://scenes/npcs/holly.tscn" id="holly"]
 
 [sub_resource type="CylinderShape3D" id="SpotShape"]
 height = 4.0
@@ -291,5 +291,5 @@ text = "DORM"
 font_size = 64
 outline_size = 16
 
-[node name="Mika" parent="Spots/JPop" instance=ExtResource("mika")]
+[node name="Holly" parent="Spots/JPop" instance=ExtResource("holly")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0, -2)
