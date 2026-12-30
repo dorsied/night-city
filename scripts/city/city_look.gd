@@ -13,6 +13,17 @@ const MACRO := "res://assets/textures/ground/macro.png"
 const SHADER := preload("res://assets/shaders/ground.gdshader")
 const FACADE := preload("res://assets/shaders/facade.gdshader")
 const WINDOW := preload("res://assets/shaders/window.gdshader")
+const FOLIAGE := preload("res://assets/shaders/foliage.gdshader")
+const SIGN_TEXT := preload("res://assets/shaders/sign_text.gdshader")
+const SIGNS := "res://assets/textures/signs/shop_signs.png"
+
+## Leaf materials (exact Blender names) -> [share of blossoms, blossom colour,
+## outline cut]. Boxes (hedges, beds) keep their outline.
+const LEAVES := {
+	&"Leaves": [0.0, Color.WHITE, 0.6], &"LS_Crown": [0.0, Color.WHITE, 0.6],
+	&"FU_LeafMint": [0.0, Color.WHITE, 0.6], &"FU_LeafBlossom": [0.6, Color(1.0, 0.74, 0.86), 0.6],
+	&"WH_Hedge": [0.0, Color.WHITE, 0.0], &"LS_Flowers": [0.4, Color(0.72, 0.56, 0.82), 0.0],
+}
 
 ## Facade materials, matched by name prefix/pattern -> wall texture set.
 ## Checked in order; the first match wins.
@@ -85,6 +96,8 @@ func _ready() -> void:
 				var n := StringName(src.resource_name)
 				if KINDS.has(n):
 					_cache[src] = _make(src, KINDS[n], macro)
+				elif LEAVES.has(n):
+					_cache[src] = _make_leaves(src, LEAVES[n])
 				elif String(n).begins_with("K_"):
 					_cache[src] = _make_kit(src as BaseMaterial3D, String(n), macro)
 				else:
@@ -129,8 +142,23 @@ func _make(src: Material, spec: Array, macro: Texture2D) -> ShaderMaterial:
 	return sm
 
 
+func _make_leaves(src: Material, spec: Array) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = FOLIAGE
+	# the old crowns were teal blocks; pull them to a natural leaf green
+	var leaf := _tint(src).lerp(Color(0.24, 0.36, 0.2), 0.6)
+	sm.set_shader_parameter("leaf", leaf * (0.8 if spec[0] > 0.5 else 1.35))
+	sm.set_shader_parameter("flowers", spec[0])
+	sm.set_shader_parameter("flower", spec[1])
+	sm.set_shader_parameter("ragged", spec[2])
+	if src.resource_name == "LS_Flowers":
+		sm.set_shader_parameter("cell_m", 0.09)
+	return sm
+
+
 ## Facade-kit materials (tools/blender/city/kit.py): K_Wall_<set>_<hex>,
-## K_Trim_<hex>, K_Glass, K_ShopGlass_<hex>, K_Door, K_Sign_<hex>.
+## K_Trim_<hex>, K_Glass, K_ShopGlass_<hex>, K_Door, K_Sign_<hex> (board),
+## K_SignText_<hex> (glowing letters).
 func _make_kit(src: BaseMaterial3D, n: String, macro: Texture2D) -> Material:
 	var col := src.albedo_color
 	if n.begins_with("K_Wall_") or n.begins_with("K_Trim_"):
@@ -158,6 +186,12 @@ func _make_kit(src: BaseMaterial3D, n: String, macro: Texture2D) -> Material:
 			wm.set_shader_parameter("shop", true)
 			wm.set_shader_parameter("shop_light", col)
 		return wm
+	if n.begins_with("K_SignText_"):
+		var tm := ShaderMaterial.new()
+		tm.shader = SIGN_TEXT
+		tm.set_shader_parameter("atlas", load(SIGNS))
+		tm.set_shader_parameter("glow", col)
+		return tm
 	src.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return null
 

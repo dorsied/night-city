@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://scripts/city/city_collision.gd" id="collision"]
 [ext_resource type="Script" path="res://scripts/city/city_look.gd" id="look"]
 [ext_resource type="Script" path="res://scripts/city/city_lights.gd" id="lights"]
+[ext_resource type="Script" path="res://scripts/city/city_backdrop.gd" id="backdrop"]
+[ext_resource type="Shader" path="res://assets/shaders/spot_ring.gdshader" id="ring"]
 [ext_resource type="Script" path="res://scripts/community_spot.gd" id="spot"]
 [ext_resource type="PackedScene" path="res://scenes/npcs/npc_mika.tscn" id="mika"]
 
@@ -18,13 +20,10 @@ radius = 3.0
 [sub_resource type="BoxShape3D" id="SafetyFloor"]
 size = Vector3(2000, 1, 2000)
 
-[sub_resource type="StandardMaterial3D" id="Mat_JPop"]
-transparency = 1
-shading_mode = 0
-albedo_color = Color(0.89, 0.35, 0.72, 0.35)
-emission_enabled = true
-emission = Color(0.89, 0.35, 0.72, 1)
-emission_energy_multiplier = 1.5
+[sub_resource type="ShaderMaterial" id="Mat_JPop"]
+shader = ExtResource("ring")
+shader_parameter/color = Color(0.89, 0.35, 0.72, 1)
+shader_parameter/radius = 6.0
 
 [sub_resource type="CylinderMesh" id="Ring_JPop"]
 material = SubResource("Mat_JPop")
@@ -34,13 +33,10 @@ height = 0.04
 radial_segments = 24
 rings = 1
 
-[sub_resource type="StandardMaterial3D" id="Mat_EmoPunks"]
-transparency = 1
-shading_mode = 0
-albedo_color = Color(0.85, 0.27, 0.38, 0.35)
-emission_enabled = true
-emission = Color(0.85, 0.27, 0.38, 1)
-emission_energy_multiplier = 1.5
+[sub_resource type="ShaderMaterial" id="Mat_EmoPunks"]
+shader = ExtResource("ring")
+shader_parameter/color = Color(0.85, 0.27, 0.38, 1)
+shader_parameter/radius = 6.0
 
 [sub_resource type="CylinderMesh" id="Ring_EmoPunks"]
 material = SubResource("Mat_EmoPunks")
@@ -50,13 +46,10 @@ height = 0.04
 radial_segments = 24
 rings = 1
 
-[sub_resource type="StandardMaterial3D" id="Mat_BlockBoys"]
-transparency = 1
-shading_mode = 0
-albedo_color = Color(0.95, 0.66, 0.32, 0.35)
-emission_enabled = true
-emission = Color(0.95, 0.66, 0.32, 1)
-emission_energy_multiplier = 1.5
+[sub_resource type="ShaderMaterial" id="Mat_BlockBoys"]
+shader = ExtResource("ring")
+shader_parameter/color = Color(0.95, 0.66, 0.32, 1)
+shader_parameter/radius = 6.0
 
 [sub_resource type="CylinderMesh" id="Ring_BlockBoys"]
 material = SubResource("Mat_BlockBoys")
@@ -66,13 +59,10 @@ height = 0.04
 radial_segments = 24
 rings = 1
 
-[sub_resource type="StandardMaterial3D" id="Mat_Opium"]
-transparency = 1
-shading_mode = 0
-albedo_color = Color(0.67, 0.6, 0.8, 0.35)
-emission_enabled = true
-emission = Color(0.67, 0.6, 0.8, 1)
-emission_energy_multiplier = 1.5
+[sub_resource type="ShaderMaterial" id="Mat_Opium"]
+shader = ExtResource("ring")
+shader_parameter/color = Color(0.67, 0.6, 0.8, 1)
+shader_parameter/radius = 6.0
 
 [sub_resource type="CylinderMesh" id="Ring_Opium"]
 material = SubResource("Mat_Opium")
@@ -82,13 +72,10 @@ height = 0.04
 radial_segments = 24
 rings = 1
 
-[sub_resource type="StandardMaterial3D" id="Mat_Plaza"]
-transparency = 1
-shading_mode = 0
-albedo_color = Color(0.56, 0.92, 0.86, 0.35)
-emission_enabled = true
-emission = Color(0.56, 0.92, 0.86, 1)
-emission_energy_multiplier = 1.5
+[sub_resource type="ShaderMaterial" id="Mat_Plaza"]
+shader = ExtResource("ring")
+shader_parameter/color = Color(0.56, 0.92, 0.86, 1)
+shader_parameter/radius = 6.0
 
 [sub_resource type="CylinderMesh" id="Ring_Plaza"]
 material = SubResource("Mat_Plaza")
@@ -98,13 +85,10 @@ height = 0.04
 radial_segments = 24
 rings = 1
 
-[sub_resource type="StandardMaterial3D" id="Mat_Dorm"]
-transparency = 1
-shading_mode = 0
-albedo_color = Color(1, 0.85, 0.6, 0.35)
-emission_enabled = true
-emission = Color(1, 0.85, 0.6, 1)
-emission_energy_multiplier = 1.5
+[sub_resource type="ShaderMaterial" id="Mat_Dorm"]
+shader = ExtResource("ring")
+shader_parameter/color = Color(1, 0.85, 0.6, 1)
+shader_parameter/radius = 3.0
 
 [sub_resource type="CylinderMesh" id="Ring_Dorm"]
 material = SubResource("Mat_Dorm")
@@ -129,6 +113,9 @@ city = NodePath("../City")
 [node name="Lights" type="Node3D" parent="." node_paths=PackedStringArray("city")]
 script = ExtResource("lights")
 city = NodePath("../City")
+
+[node name="Backdrop" type="Node3D" parent="."]
+script = ExtResource("backdrop")
 
 [node name="SafetyFloor" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.5, 0)

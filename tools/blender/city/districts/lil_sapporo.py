@@ -70,9 +70,9 @@ def ls_lamps(p, blocks, zone, every, max_rank, blades=()):
 
 
 def ls_tree(p, x, y, z, s, crown):
-    """Light street tree (26 tris)."""
+    """Street tree."""
     p.cyl(x, y, z, 0.18 * s, 2.4 * s, M_bark, segs=3, cap=False)
-    p.sphere(x, y, z + 3.4 * s, 1.6 * s, crown, segs=5, rings=3, scale=(1, 1, 0.9))
+    p.crown(x, y, z + 3.4 * s, 1.6 * s, crown)
 
 
 def ls_street_trees(p, blocks, zone, every, max_rank, crown, fps=()):
@@ -405,7 +405,7 @@ def build():
                                        ((200, 190, 200), (66, 60, 80)), ((198, 176, 150), (70, 60, 56)), ((140, 90, 70), (40, 36, 40), dict(band=(170, 150, 130)))])),
         office=Picker(pool("LS_Office", [((150, 170, 186), (60, 84, 104), dict(band=(200, 204, 210))), ((210, 212, 214), (70, 92, 110)),
                                          ((116, 124, 132), (50, 70, 90), dict(band=(170, 176, 180)))])),
-        shops=shop_pool("LS", [WARM, (220, 240, 255), (255, 210, 220)], n=4),
+        shops=shop_pool("LS", [WARM, (220, 240, 255), (255, 210, 220)], n=4, signs="japan"),
         balc=mat("LS_Balcony", plain("tx_lsbalc", (200, 200, 204), 10, "v", step=4)),
         canvas=[mat(f"LS_Awning{i}", plain(f"tx_lsawn{i}", col, 10, "v", step=4, line_c=mix(col, (240, 236, 226), 0.5)))
                 for i, col in enumerate([(60, 92, 78), (150, 82, 62), (58, 70, 104), (196, 186, 164), (124, 60, 72)])],
@@ -470,7 +470,7 @@ def build():
         return g
     for i, (x, y, a, w, d, rank) in enumerate(slots):
         ls_house(b, x, y, a, w, d, rank, M, oc=max(0.0, min(0.3, gap(i) / 2 - 0.05)))
-    ls_lamps(p, blocks, name, every=28, max_rank=1, blades=BLADES)
+    ls_lamps(p, blocks, name, every=22, max_rank=2, blades=BLADES)
     ls_street_trees(p, blocks, name, every=6, max_rank=1, crown=crown, fps=fps)
 
     # Odori park: grass blocks between cross streets, central path, flower beds,

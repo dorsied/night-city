@@ -27,7 +27,9 @@ Materials made here are named for the Godot side
                        (R: room tint, G: light on/off, B: blinds)
   K_ShopGlass_<hex>    shop window glass, lit in the shop colour
   K_Door               door leaves
-  K_Sign_<hex>         shop sign fascia (emissive)
+  K_Sign_<hex>         shop sign board (dark, in the shop colour)
+  K_SignText_<hex>     glowing letters; UVs point into the sign atlas
+                       (tools/textures/make_sign_atlas.py), cells per Spec.signs
 
 Randomness uses its own generator seeded from the wall position, so turning
 the kit on does not reshuffle any district layout.
@@ -39,6 +41,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 MAT = None          # core.mat, set by core
+SIGNS = {"old": 0, "japan": 8, "china": 16, "furry": 24}   # first of 8 atlas cells
 SPECS = {}          # bpy material -> Spec
 _MATS = {}
 
@@ -57,6 +60,7 @@ class Spec:
     wall_set: str = "plaster"          # Godot texture set for the wall
     shop: bool = False                 # shop front instead of a house wall
     shop_light: tuple = (255, 206, 140)
+    signs: str = "old"                 # which shop names (SIGNS)
     door: bool = True                  # front door on the street side at ground level
     lit: float = 0.3                   # share of windows with the light on
     bays: int = 0                      # if set, bay = box us / bays (texture tile layout)
@@ -99,7 +103,13 @@ def door_mat():
 
 
 def sign_mat(c):
-    return _m(f"K_Sign_{hexc(c)}", color=c, emit_color=c, emit=1.6, rough=0.4)
+    """Unlit sign board: a deep shade of the shop colour."""
+    c = tuple(int(16 + v * 0.13) for v in c[:3])
+    return _m(f"K_Sign_{hexc(c)}", color=c, rough=0.5)
+
+
+def sign_text_mat(c):
+    return _m(f"K_SignText_{hexc(c)}", color=c, emit_color=c, emit=1.6, rough=0.4)
 
 
 def lighter(c, t=0.18):
@@ -275,9 +285,13 @@ def house_wall(w, z0, h, spec, front):
 # --- shop front --------------------------------------------------------------------------
 def shop_wall(w, z0, h, spec, front):
     b = w.b
-    body = Spec(wall=darker(spec.wall, 0.1), wall_set="concrete_wall")
+    body = Spec(wall=spec.wall, wall_set="plaster", storey=max(h, 2.6), bay=3.4,
+                win=(0.24, 0.3, 0.76, 0.76), door=False, lit=0.35)
     wm, tm = wall_mat(body), trim_mat((60, 58, 64))
-    if not front or w.L < 3.0:
+    if not front:
+        house_wall(w, z0, h, body, False)      # side and back walls: plain stone with windows
+        return
+    if w.L < 3.0:
         w.quad(0, w.L, z0, z0 + h, wm)
         return
     sign_h = min(0.9, h * 0.22)
@@ -310,9 +324,23 @@ def shop_wall(w, z0, h, spec, front):
             w.reveal(s0, s1, bot, top, 0.3, tm)
             w.quad(s0, s1, bot, top, gm, depth=-0.3, col=(float(rng.random()), 1.0, float(rng.random()) * 0.5, 1.0), uv01=True)
     w.quad(w.L - pier, w.L, z0, top, wm)
-    # sign fascia across the front, slightly proud, emissive in the shop colour
+    # sign board across the front, slightly proud, with a glowing shop name
+    # every few windows
     w.quad(0, w.L, top, z0 + h - 0.15, wm)
     w.ledge(0.2, w.L - 0.2, top + 0.05, sign_h, 0.12, sign_mat(light), full=True)
+    th = sign_h * 0.92
+    tw = th * 4.0                               # atlas cells are 4:1
+    nt = max(1, int(w.L // 9.0))
+    first = int(rng.integers(8))
+    for k in range(nt):
+        sc = w.L * (k + 0.5) / nt
+        t = min(tw, w.L / nt - 0.6)
+        zc, hh = top + 0.05 + sign_h / 2, t / 8.0
+        cell = SIGNS[spec.signs] + (first + k * 3) % 8
+        u0, v1 = (cell % 2) / 2.0, 1.0 - (cell // 2) / 16.0
+        b.face([w.P(sc - t / 2, zc - hh, 0.14), w.P(sc + t / 2, zc - hh, 0.14),
+                w.P(sc + t / 2, zc + hh, 0.14), w.P(sc - t / 2, zc + hh, 0.14)],
+               [(u0, v1 - 1 / 16), (u0 + 0.5, v1 - 1 / 16), (u0 + 0.5, v1), (u0, v1)], sign_text_mat(light))
 
 
 # --- entry point from MB.box ---------------------------------------------------------------

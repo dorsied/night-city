@@ -343,7 +343,7 @@ def hologram(b, x, y, z, size, kind, a=0.0):
 # --- mesh builder ------------------------------------------------------------------
 class MB:
     def __init__(self, name):
-        self.name = name; self.v = []; self.f = []; self.uv = []; self.mi = []; self.mats = []; self.col = []
+        self.name = name; self.v = []; self.f = []; self.uv = []; self.mi = []; self.mats = []; self.col = []; self.smooth = []
 
     def face(self, pts, uvs, m, col=None):
         if m not in self.mats: self.mats.append(m)
@@ -422,6 +422,42 @@ class MB:
                 else:
                     self.face([P(i, k), P(j, k), P(j, k + 1), P(i, k + 1)], uv, m)
 
+    def blob(self, x, y, z, r, m, rng, segs=8, rings=5, squash=0.85):
+        """Lumpy smooth-shaded ball (foliage): shared vertices, jittered."""
+        if m not in self.mats: self.mats.append(m)
+        base = len(self.v); mi = self.mats.index(m)
+        self.v.append((x, y, z - r * squash))
+        for k in range(1, rings):
+            la = -math.pi / 2 + math.pi * k / rings
+            for i in range(segs):
+                lo = 2 * math.pi * (i + 0.5 * (k % 2)) / segs; q = r * rng.uniform(0.82, 1.15)
+                self.v.append((x + q * math.cos(la) * math.cos(lo), y + q * math.cos(la) * math.sin(lo),
+                               z + q * squash * math.sin(la)))
+        self.v.append((x, y, z + r * squash)); tip = len(self.v) - 1
+        at = lambda k, i: base + 1 + (k - 1) * segs + i % segs
+        for i in range(segs):
+            tris = [(base, at(1, i + 1), at(1, i)), (tip, at(rings - 1, i), at(rings - 1, i + 1))]
+            for k in range(1, rings - 1):
+                o = k % 2   # rows are staggered by half a step
+                tris += [(at(k, i), at(k, i + 1), at(k + 1, i + o)), (at(k + 1, i + o), at(k, i + 1), at(k + 1, i + 1 + o))] if o else \
+                        [(at(k, i), at(k, i + 1), at(k + 1, i)), (at(k + 1, i), at(k, i + 1), at(k + 1, i + 1))]
+            for t in tris:
+                self.smooth.append(len(self.f)); self.f.append(t); self.uv.append([(0, 0), (1, 0), (0.5, 1)])
+                self.mi.append(mi); self.col.append((1.0, 1.0, 1.0, 1.0))
+
+    def crown(self, x, y, z, r, m):
+        """Tree crown: a few lumps of leaves around a centre. Seeded by its
+        place, so it never touches the district's random stream."""
+        import zlib
+        rng = np.random.default_rng(zlib.crc32(b"%.2f,%.2f,%.2f" % (x, y, z)))
+        self.blob(x, y, z + r * 0.2, r * 0.78, m, rng)
+        a0 = rng.uniform(0, 6.28)
+        for k in range(4):
+            a = a0 + k * math.pi / 2 + rng.uniform(-0.4, 0.4)
+            q = r * rng.uniform(0.45, 0.62)
+            self.blob(x + q * math.cos(a), y + q * math.sin(a), z + r * rng.uniform(-0.3, 0.25), r * rng.uniform(0.45, 0.6), m,
+                      rng, segs=7, rings=4)
+
     def poly(self, pts2, z, m, tile=8.0):
         area = sum(pts2[i][0] * pts2[(i + 1) % len(pts2)][1] - pts2[(i + 1) % len(pts2)][0] * pts2[i][1] for i in range(len(pts2)))
         if area < 0: pts2 = pts2[::-1]   # keep normals up
@@ -435,6 +471,7 @@ class MB:
         uvl.data.foreach_set("uv", [c for p in uvs for c in p])
         for m in self.mats: me.materials.append(m)
         me.polygons.foreach_set("material_index", self.mi)
+        for i in self.smooth: me.polygons[i].use_smooth = True
         if any(c != (1.0, 1.0, 1.0, 1.0) for c in self.col):
             ca = me.color_attributes.new("Col", 'BYTE_COLOR', 'CORNER')
             ca.data.foreach_set("color", [v for f, c in zip(self.f, self.col) for _ in f for v in c])
@@ -448,11 +485,15 @@ def rot(x, y, a, du, dv):
 
 def tree_round(b, x, y, z, s=1.0):
     b.cyl(x, y, z, 0.2 * s, 2.2 * s, M_bark, segs=4)
-    b.sphere(x, y, z + 3.4 * s, 1.8 * s, M_leaf, segs=6, rings=3, scale=(1, 1, 0.85))
+    b.crown(x, y, z + 3.4 * s, 1.8 * s, M_leaf)
 
 def lamp(b, x, y, m=None, h=5.0):
-    b.box(x, y, 0, 0.18, 0.18, h, 0, M_metal, us=1, vs=1)
-    b.box(x, y, h, 0.5, 0.5, 0.35, 0, m or M_neon["warm"])
+    """Post-top street lamp: base, slim tapered post, glowing lantern under a cap."""
+    b.cyl(x, y, 0, 0.17, 0.7, M_metal, segs=8, r_top=0.12)
+    b.cyl(x, y, 0.7, 0.075, h - 0.7, M_metal, segs=6, r_top=0.05, cap=False)
+    b.cyl(x, y, h, 0.13, 0.4, m or M_neon["warm"], segs=8, r_top=0.24, cap=False)
+    b.cyl(x, y, h - 0.04, 0.16, 0.05, M_metal, segs=8)
+    b.cyl(x, y, h + 0.4, 0.34, 0.16, M_metal, segs=8, r_top=0.06)
 
 ROOT_COLL = bpy.data.collections.new("CityMap"); bpy.context.scene.collection.children.link(ROOT_COLL)
 POLY = {k: Wpoly(v[0]) for k, v in ZONES.items()}
@@ -644,12 +685,17 @@ def gable(b, x, y, a, w, d, z, h, m):
     b.face([P(-hw, hd, z), P(-hw, -hd, z), P(-hw, 0, z + h)], [(0, 0), (d / 4, 0), (d / 8, h / 4)], m)
     b.face([P(hw, -hd, z), P(hw, hd, z), P(hw, 0, z + h)], [(0, 0), (d / 4, 0), (d / 8, h / 4)], m)
 
-def shop_pool(prefix, cols, n=3):
+SHOP_WALLS = [(150, 142, 130), (124, 118, 120), (166, 152, 132), (132, 138, 144)]   # ground-floor stone
+
+def shop_pool(prefix, cols, n=3, walls=SHOP_WALLS, signs="old"):
+    """Shop ground floors. walls = ground-floor stone colours, signs = which
+    shop names go on the sign boards (kit.SIGNS)."""
     out = []
     for i in range(n):
         c_, e_ = facade(f"{prefix}_Shop{i}", (46, 42, 50), (30, 28, 36), cols, p_lit=0.8, win=(2, 3, 14, 15), floors=1, noise=10)
         m = mat(f"{prefix}_Shop{i}", c_, emit_img=e_, emit=1.4)
-        out.append(kit.register(m, kit.Spec(wall=(46, 42, 50), shop=True, shop_light=tuple(cols[i % len(cols)]))))
+        out.append(kit.register(m, kit.Spec(wall=walls[i % len(walls)], shop=True, signs=signs,
+                                          shop_light=tuple(cols[i % len(cols)]))))
     return out
 
 STONE_COLS = [(228, 214, 188), (214, 186, 140), (222, 170, 150), (196, 204, 188), (236, 232, 224), (186, 194, 206), (206, 190, 170), (216, 196, 200)]
