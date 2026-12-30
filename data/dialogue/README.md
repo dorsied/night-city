@@ -8,7 +8,7 @@ are printed in the Output panel.
 {
   "id": "jpop_intro",            // unique
   "community": "jpop_fans",      // CommunityData.id: whose spot it plays at
-  "speaker": "Mika",             // default speaker (a node can override "speaker")
+  "speaker": "Holly",            // default speaker (a node can override "speaker")
   "priority": 10,                // highest priority that matches is picked
   "once": true,                  // default true: plays once, then "done:<id>" is set
   "minutes": 10,                 // in-game minutes it takes (default 10)
