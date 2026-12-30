@@ -1,0 +1,19 @@
+{
+  "id": "block_smalltalk",
+  "community": "block_boys",
+  "speaker": "Dima",
+  "priority": -10,
+  "once": false,
+  "minutes": 5,
+  "requires": {
+    "flags": [
+      "met_block_boys"
+    ]
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "Those arcade kids again. Singing all night. Can't hear my own stereo."
+    }
+  }
+}

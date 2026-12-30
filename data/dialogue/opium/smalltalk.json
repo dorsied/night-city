@@ -1,0 +1,19 @@
+{
+  "id": "opium_smalltalk",
+  "community": "opium",
+  "speaker": "Doorman",
+  "priority": -10,
+  "once": false,
+  "minutes": 5,
+  "requires": {
+    "flags": [
+      "met_opium"
+    ]
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "(The bass from inside rattles the door. He doesn't move.)"
+    }
+  }
+}

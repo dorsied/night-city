@@ -9,25 +9,17 @@ Textures are tiny (8–128 px) and imported with nearest filtering
 |---|---|
 | `build_building.py` | `assets/models/buildings/arcade_building.glb` + `assets/models/source/arcade_building.blend` |
 | `build_npc.py` | `assets/models/characters/npc_mika.glb` (rigged, `Idle` animation) + `.blend` |
-| `holly/build.py` | `assets/models/characters/holly.glb` + painted atlases in `characters/holly/` + `assets/models/source/holly.blend`. Painterly hero style, about 129k triangles, rigged, `Idle` loop |
-| `build_holly.py` | `assets/models/characters/holly_guitar.glb` only (the older Holly in it is retired) |
+| `build_holly.py` | `assets/models/characters/holly.glb` (detailed, ~55k tris, smooth-shaded with subdivided body, arms, hands and hair; head built from the measured side profile; proportions measured from the front reference; rigged, A-pose rest, `Idle` animation), `holly_guitar.glb` prop + `.blend`; `-- --turnaround` also renders `docs/renders/holly-{turnaround,face,bust,overlay}.png` |
+| `build_city.py` + `city/` | The city map from `references/city/`, one project per district: `assets/models/source/city/<district>.blend` + `assets/models/city/districts/<district>.glb` (instanced together by `scenes/city/city_districts.tscn`). `all` builds the combined overview `city_map.blend` / `city_map.glb`. Shared code in `city/core.py`, one file per district in `city/districts/`; see `city/README.md` |
 
 Run with Blender (needs Pillow and numpy in Blender's Python, or the `bpy` pip module):
 
 ```
 blender --background --python tools/blender/build_building.py
 blender --background --python tools/blender/build_npc.py
-blender --background --python tools/blender/holly/build.py
+blender --background --python tools/blender/build_holly.py -- --turnaround
+python tools/blender/build_city.py --each   # or: blender -b --python tools/blender/build_city.py -- kitaygorod
 ```
 
 Running a script overwrites the `.blend` and `.glb`, so hand edits made in the
 `.blend` files should be exported to `.glb` from Blender instead.
-
-## Holly (painterly characters)
-
-- Body: "Human Base Meshes" v1.4.1 by Blender Studio, CC0 (`holly/holly_base_female.blend` holds the female mesh and eyes).
-- `face.py` reshapes the face through landmarks, `body.py` sets the proportions through the rig, `cloth.py` grows the clothes
-  from the body and drapes the poncho with a cloth simulation (result kept in `poncho_drape.npy`; delete it to simulate again).
-- `paint.py` and `materials.py` paint the 2048 px atlases with brush strokes.
-- Needs `scipy` besides numpy and Pillow. In Godot, `scripts/import/painterly_character_import.gd` applies
-  `assets/shaders/painterly_character.gdshader`.

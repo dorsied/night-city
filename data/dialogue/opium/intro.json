@@ -1,0 +1,49 @@
+{
+  "id": "opium_intro",
+  "community": "opium",
+  "speaker": "Doorman",
+  "priority": 10,
+  "requires": {
+    "not_flags": [
+      "met_opium"
+    ]
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "…",
+      "choices": [
+        {
+          "text": "Say nothing. Nod.",
+          "trust": {
+            "opium": 15
+          },
+          "next": "nod"
+        },
+        {
+          "text": "Hey! Can I come in?",
+          "trust": {
+            "opium": -5
+          },
+          "next": "no"
+        },
+        {
+          "text": "Nice coat. Rick Owens?",
+          "trust": {
+            "opium": 8
+          },
+          "next": "coat"
+        }
+      ]
+    },
+    "nod": {
+      "text": "(He looks at your shoes for a long time.) Not tonight. Come back looking like you mean it."
+    },
+    "no": {
+      "text": "No."
+    },
+    "coat": {
+      "text": "Vintage. You at least know the names. Fix your fit and we'll talk."
+    }
+  }
+}

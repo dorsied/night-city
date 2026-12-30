@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CommunityData" format=3]
+
+[ext_resource type="Script" path="res://scripts/game/community_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"opium"
+display_name = "Opium"
+color = Color(0.67, 0.6, 0.8, 1)
+description = "All-black fits, rage beats, a club door you don't get through by asking. Style is everything here."
+ritual_name = "Dress the part for the door"
+ritual_min_trust = 15
+rivals = Dictionary[StringName, float]({&"emo_punks": -0.3})
+level_unlocks = Dictionary[StringName, PackedStringArray]({&"known": PackedStringArray("music/rage_loop"), &"friend": PackedStringArray("move/rage_jump", "area/opium_club_inside"), &"insider": PackedStringArray("person/the_promoter")})

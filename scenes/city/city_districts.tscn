@@ -1,0 +1,37 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/city/districts/bullshit.glb" id="1_bullshit"]
+[ext_resource type="PackedScene" path="res://assets/models/city/districts/furry_type_shi.glb" id="2_furry_ty"]
+[ext_resource type="PackedScene" path="res://assets/models/city/districts/kitaygorod.glb" id="3_kitaygor"]
+[ext_resource type="PackedScene" path="res://assets/models/city/districts/lil_sapporo.glb" id="4_lil_sapp"]
+[ext_resource type="PackedScene" path="res://assets/models/city/districts/nature.glb" id="5_nature"]
+[ext_resource type="PackedScene" path="res://assets/models/city/districts/new_otso.glb" id="6_new_otso"]
+[ext_resource type="PackedScene" path="res://assets/models/city/districts/rabotyagi.glb" id="7_rabotyag"]
+[ext_resource type="PackedScene" path="res://assets/models/city/districts/river.glb" id="8_river"]
+[ext_resource type="PackedScene" path="res://assets/models/city/districts/strange.glb" id="9_strange"]
+[ext_resource type="PackedScene" path="res://assets/models/city/districts/trade_center.glb" id="10_trade_ce"]
+[ext_resource type="PackedScene" path="res://assets/models/city/districts/what_in_the_hell_is_this.glb" id="11_what_in_"]
+
+[node name="CityDistricts" type="Node3D"]
+
+[node name="bullshit" parent="." instance=ExtResource("1_bullshit")]
+
+[node name="furry_type_shi" parent="." instance=ExtResource("2_furry_ty")]
+
+[node name="kitaygorod" parent="." instance=ExtResource("3_kitaygor")]
+
+[node name="lil_sapporo" parent="." instance=ExtResource("4_lil_sapp")]
+
+[node name="nature" parent="." instance=ExtResource("5_nature")]
+
+[node name="new_otso" parent="." instance=ExtResource("6_new_otso")]
+
+[node name="rabotyagi" parent="." instance=ExtResource("7_rabotyag")]
+
+[node name="river" parent="." instance=ExtResource("8_river")]
+
+[node name="strange" parent="." instance=ExtResource("9_strange")]
+
+[node name="trade_center" parent="." instance=ExtResource("10_trade_ce")]
+
+[node name="what_in_the_hell_is_this" parent="." instance=ExtResource("11_what_in_")]

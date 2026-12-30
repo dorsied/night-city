@@ -1,0 +1,19 @@
+{
+  "id": "jpop_smalltalk",
+  "community": "jpop_fans",
+  "speaker": "Mika",
+  "priority": -10,
+  "once": false,
+  "minutes": 5,
+  "requires": {
+    "flags": [
+      "met_jpop_fans"
+    ]
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "The new single drops at midnight in Tokyo. That's… some time tonight here? I lost track."
+    }
+  }
+}

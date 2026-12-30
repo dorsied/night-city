@@ -211,4 +211,5 @@ class Builder:
 def export_glb(path, objects=None, animations=False):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False,
                               export_apply=True, export_animations=animations,
-                              export_image_format='AUTO', export_yup=True)
+                              export_image_format='AUTO', export_yup=True,
+                              export_vertex_color='ACTIVE')

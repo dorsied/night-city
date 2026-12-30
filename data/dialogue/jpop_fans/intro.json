@@ -1,0 +1,65 @@
+{
+  "id": "jpop_intro",
+  "community": "jpop_fans",
+  "speaker": "Mika",
+  "priority": 10,
+  "requires": {
+    "not_flags": [
+      "met_jpop_fans"
+    ]
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "Oh! You're new, right? Nobody stands this close to the arcade at night unless they're one of us… or lost.",
+      "choices": [
+        {
+          "text": "A bit of both. What's going on here?",
+          "trust": {
+            "jpop_fans": 10
+          },
+          "next": "explain"
+        },
+        {
+          "text": "Just passing through.",
+          "trust": {
+            "jpop_fans": 2
+          },
+          "next": "bye"
+        },
+        {
+          "text": "Isn't idol stuff for kids?",
+          "trust": {
+            "jpop_fans": -10
+          },
+          "next": "rude"
+        }
+      ]
+    },
+    "explain": {
+      "text": "We do the calls and the light-stick dance for every song. Wota, we call it. Wanna try? Nobody's good on the first try, promise.",
+      "choices": [
+        {
+          "text": "Okay, show me.",
+          "trust": {
+            "jpop_fans": 5
+          },
+          "ritual": true
+        },
+        {
+          "text": "Maybe later.",
+          "next": null
+        }
+      ]
+    },
+    "bye": {
+      "text": "Okay! If you change your mind, we're here till the trains start again."
+    },
+    "rude": {
+      "text": "…Wow. Okay. The arcade's open to everyone. Even you.",
+      "flags": [
+        "jpop_insulted"
+      ]
+    }
+  }
+}

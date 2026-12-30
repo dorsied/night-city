@@ -1,0 +1,62 @@
+{
+  "id": "block_intro",
+  "community": "block_boys",
+  "speaker": "Dima",
+  "priority": 10,
+  "requires": {
+    "not_flags": [
+      "met_block_boys"
+    ]
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "Ey. Student? You're on our courtyard, bro. Sit, have some seeds. Or walk on.",
+      "choices": [
+        {
+          "text": "Squat down and take some seeds.",
+          "trust": {
+            "block_boys": 12
+          },
+          "next": "sit"
+        },
+        {
+          "text": "Just looking around, bro.",
+          "trust": {
+            "block_boys": 4
+          },
+          "next": "look"
+        },
+        {
+          "text": "Your courtyard? It's a parking lot.",
+          "trust": {
+            "block_boys": -15
+          },
+          "next": "rude"
+        }
+      ]
+    },
+    "sit": {
+      "text": "Respect. Stay a bit, the car's got the best stereo in the district.",
+      "choices": [
+        {
+          "text": "Turn it up.",
+          "ritual": true
+        },
+        {
+          "text": "Another time.",
+          "next": null
+        }
+      ]
+    },
+    "look": {
+      "text": "Look then. Nothing here's for sale."
+    },
+    "rude": {
+      "text": "Funny guy. Walk carefully, funny guy.",
+      "flags": [
+        "block_boys_annoyed"
+      ]
+    }
+  }
+}
